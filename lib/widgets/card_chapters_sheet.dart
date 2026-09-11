@@ -6,7 +6,41 @@ import '../providers/library_provider.dart';
 import '../screens/app_shell.dart';
 import '../services/audio_player_service.dart';
 import '../services/chromecast_service.dart';
+import '../services/readalong_api_client.dart';
 import 'absorbing_shared.dart';
+import 'overlay_toast.dart';
+import 'readalong_config_sheet.dart';
+import 'readalong_status.dart';
+
+/// Keep the shared per-book transcription status polling alive for exactly
+/// as long as the chapter sheet is open.
+class _ReadAlongSheetScope extends StatefulWidget {
+  const _ReadAlongSheetScope({required this.itemId, required this.child});
+  final String? itemId;
+  final Widget child;
+
+  @override
+  State<_ReadAlongSheetScope> createState() => _ReadAlongSheetScopeState();
+}
+
+class _ReadAlongSheetScopeState extends State<_ReadAlongSheetScope> {
+  @override
+  void initState() {
+    super.initState();
+    final id = widget.itemId;
+    if (id != null) ReadAlongApiClient().startMonitoring(id);
+  }
+
+  @override
+  void dispose() {
+    final id = widget.itemId;
+    if (id != null) ReadAlongApiClient().stopMonitoring(id);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
 
 void showChaptersSheet({
   required BuildContext context,
@@ -46,7 +80,7 @@ void showChaptersSheet({
           });
         }
         final l = AppLocalizations.of(ctx)!;
-        return Container(
+        return _ReadAlongSheetScope(itemId: itemId, child: Container(
         decoration: BoxDecoration(
           color: Theme.of(context).bottomSheetTheme.backgroundColor,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
@@ -56,6 +90,17 @@ void showChaptersSheet({
           Padding(padding: const EdgeInsets.symmetric(vertical: 12),
             child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.24), borderRadius: BorderRadius.circular(2)))),
           Text(l.chaptersCount(chapters.length), style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+          if (itemId != null) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+              child: ReadAlongSummaryRow(
+                itemId: itemId,
+                chapterCount: chapters.length,
+                onTranscribe: () =>
+                    _runTranscribeFlow(ctx, itemId, null, l),
+              ),
+            ),
+          ],
           const SizedBox(height: 8),
           Expanded(child: ListView.builder(
             controller: sc, itemCount: chapters.length,
@@ -82,6 +127,22 @@ void showChaptersSheet({
                   style: tt.bodyMedium?.copyWith(fontWeight: isCurrent ? FontWeight.w600 : FontWeight.w400,
                     color: isCurrent ? cs.onSurface : isFinished ? cs.onSurface.withValues(alpha: 0.4) : cs.onSurface.withValues(alpha: 0.7))),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (itemId != null) ...[
+                    ReadAlongStatusBadge(itemId: itemId, chapterIndex: i),
+                    const SizedBox(width: 4),
+                    GestureDetector(
+                      onTap: () => _runTranscribeFlow(ctx, itemId, i, l),
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: Icon(
+                          Icons.graphic_eq_rounded,
+                          size: 17,
+                          color: cs.onSurfaceVariant.withValues(alpha: 0.55),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
                   Text('$pct%', style: tt.labelSmall?.copyWith(
                     color: isCurrent ? accent.withValues(alpha: 0.7) : cs.onSurface.withValues(alpha: 0.24), fontSize: 10, fontWeight: FontWeight.w600)),
                   const SizedBox(width: 8),
@@ -135,8 +196,38 @@ void showChaptersSheet({
             },
           )),
         ]),
-      );
+      ));
       },
     ),
+  );
+}
+
+/// Shared transcribe flow: config-first (open the server-URL sheet when no
+/// server is set), then enqueue, then toast the outcome on the source sheet.
+Future<void> _runTranscribeFlow(
+  BuildContext context,
+  String itemId,
+  int? chapterIndex,
+  AppLocalizations l,
+) async {
+  final client = ReadAlongApiClient();
+  final url = await client.getServerUrl();
+  if (!context.mounted) return;
+  if (url == null) {
+    await showReadAlongConfigSheet(context);
+    return;
+  }
+  final res = chapterIndex == null
+      ? await client.transcribeBook(itemId)
+      : await client.transcribeChapter(itemId, chapterIndex);
+  if (!context.mounted) return;
+  showOverlayToast(
+    context,
+    res?.anyEnqueued == true
+        ? l.readAlongQueued
+        : l.readAlongAlreadyTranscribed,
+    icon: res?.anyEnqueued == true
+        ? Icons.graphic_eq_rounded
+        : Icons.check_circle_outline_rounded,
   );
 }

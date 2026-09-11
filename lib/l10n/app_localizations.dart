@@ -72,8 +72,7 @@ import 'app_localizations_zh.dart';
 /// be consistent with the languages listed in the AppLocalizations.supportedLocales
 /// property.
 abstract class AppLocalizations {
-  AppLocalizations(String locale)
-    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+  AppLocalizations(String locale) : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -81,8 +80,7 @@ abstract class AppLocalizations {
     return Localizations.of<AppLocalizations>(context, AppLocalizations);
   }
 
-  static const LocalizationsDelegate<AppLocalizations> delegate =
-      _AppLocalizationsDelegate();
+  static const LocalizationsDelegate<AppLocalizations> delegate = _AppLocalizationsDelegate();
 
   /// A list of this localizations delegate along with the default localizations
   /// delegates.
@@ -94,13 +92,12 @@ abstract class AppLocalizations {
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
-  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
-      <LocalizationsDelegate<dynamic>>[
-        delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-      ];
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
+    delegate,
+    GlobalMaterialLocalizations.delegate,
+    GlobalCupertinoLocalizations.delegate,
+    GlobalWidgetsLocalizations.delegate,
+  ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
@@ -115,7 +112,7 @@ abstract class AppLocalizations {
     Locale('pt'),
     Locale('ro'),
     Locale('ru'),
-    Locale('zh'),
+    Locale('zh')
   ];
 
   /// No description provided for @appTitle.
@@ -7058,11 +7055,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'{start} – {end} · {duration}'**
-  String autoSleepTimerEnabledSubtitle(
-    String start,
-    String end,
-    String duration,
-  );
+  String autoSleepTimerEnabledSubtitle(String start, String end, String duration);
 
   /// No description provided for @endOfChapterShort.
   ///
@@ -9714,14 +9707,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'{month} {day}, {year} at {hour}:{minute} {ampm}'**
-  String statsScreenDateAtTime(
-    String month,
-    int day,
-    int year,
-    int hour,
-    String minute,
-    String ampm,
-  );
+  String statsScreenDateAtTime(String month, int day, int year, int hour, String minute, String ampm);
 
   /// No description provided for @statsScreenMonthJan.
   ///
@@ -15008,10 +14994,129 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Playing this passage in the audiobook'**
   String get findInAudiobookPlaying;
+
+  /// No description provided for @readAlongServerUrlTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Read-along server'**
+  String get readAlongServerUrlTitle;
+
+  /// No description provided for @readAlongServerUrlHint.
+  ///
+  /// In en, this message translates to:
+  /// **'URL of your self-hosted transcription server (audiobook-server), e.g. http://192.168.1.5:8001'**
+  String get readAlongServerUrlHint;
+
+  /// No description provided for @readAlongServerUrlSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Read-along server updated'**
+  String get readAlongServerUrlSaved;
+
+  /// No description provided for @readAlongServerRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'No transcription server set'**
+  String get readAlongServerRequired;
+
+  /// No description provided for @readAlongServerRequiredHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add your self-hosted transcription server URL to transcribe books and read along with the narration.'**
+  String get readAlongServerRequiredHint;
+
+  /// No description provided for @readAlongSetServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Set server'**
+  String get readAlongSetServer;
+
+  /// No description provided for @readAlongTranscribeBook.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribe book'**
+  String get readAlongTranscribeBook;
+
+  /// No description provided for @readAlongTranscribeChapter.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribe chapter'**
+  String get readAlongTranscribeChapter;
+
+  /// No description provided for @readAlongTranscribe.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribe'**
+  String get readAlongTranscribe;
+
+  /// No description provided for @readAlongQueued.
+  ///
+  /// In en, this message translates to:
+  /// **'Queued'**
+  String get readAlongQueued;
+
+  /// No description provided for @readAlongTranscribing.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribing'**
+  String get readAlongTranscribing;
+
+  /// No description provided for @readAlongReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready'**
+  String get readAlongReady;
+
+  /// No description provided for @readAlongFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get readAlongFailed;
+
+  /// No description provided for @readAlongProcessingPercent.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}%'**
+  String readAlongProcessingPercent(Object percent);
+
+  /// No description provided for @readAlongDoneOfCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {count} chapters transcribed'**
+  String readAlongDoneOfCount(Object count, Object done);
+
+  /// No description provided for @readAlongAllTranscribed.
+  ///
+  /// In en, this message translates to:
+  /// **'All chapters transcribed'**
+  String get readAlongAllTranscribed;
+
+  /// No description provided for @readAlongNoChapters.
+  ///
+  /// In en, this message translates to:
+  /// **'This book has no chapters to transcribe.'**
+  String get readAlongNoChapters;
+
+  /// No description provided for @readAlongAlreadyTranscribed.
+  ///
+  /// In en, this message translates to:
+  /// **'Already transcribed'**
+  String get readAlongAlreadyTranscribed;
+
+  /// No description provided for @readAlongTranscriptionStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcription'**
+  String get readAlongTranscriptionStatus;
+
+  /// No description provided for @readAlongTranscribedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribed: {count}'**
+  String readAlongTranscribedCount(Object count);
 }
 
-class _AppLocalizationsDelegate
-    extends LocalizationsDelegate<AppLocalizations> {
+class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
   const _AppLocalizationsDelegate();
 
   @override
@@ -15020,58 +15125,35 @@ class _AppLocalizationsDelegate
   }
 
   @override
-  bool isSupported(Locale locale) => <String>[
-    'de',
-    'el',
-    'en',
-    'es',
-    'fr',
-    'it',
-    'ja',
-    'no',
-    'pt',
-    'ro',
-    'ru',
-    'zh',
-  ].contains(locale.languageCode);
+  bool isSupported(Locale locale) => <String>['de', 'el', 'en', 'es', 'fr', 'it', 'ja', 'no', 'pt', 'ro', 'ru', 'zh'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
 }
 
 AppLocalizations lookupAppLocalizations(Locale locale) {
+
+
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
-    case 'de':
-      return AppLocalizationsDe();
-    case 'el':
-      return AppLocalizationsEl();
-    case 'en':
-      return AppLocalizationsEn();
-    case 'es':
-      return AppLocalizationsEs();
-    case 'fr':
-      return AppLocalizationsFr();
-    case 'it':
-      return AppLocalizationsIt();
-    case 'ja':
-      return AppLocalizationsJa();
-    case 'no':
-      return AppLocalizationsNo();
-    case 'pt':
-      return AppLocalizationsPt();
-    case 'ro':
-      return AppLocalizationsRo();
-    case 'ru':
-      return AppLocalizationsRu();
-    case 'zh':
-      return AppLocalizationsZh();
+    case 'de': return AppLocalizationsDe();
+    case 'el': return AppLocalizationsEl();
+    case 'en': return AppLocalizationsEn();
+    case 'es': return AppLocalizationsEs();
+    case 'fr': return AppLocalizationsFr();
+    case 'it': return AppLocalizationsIt();
+    case 'ja': return AppLocalizationsJa();
+    case 'no': return AppLocalizationsNo();
+    case 'pt': return AppLocalizationsPt();
+    case 'ro': return AppLocalizationsRo();
+    case 'ru': return AppLocalizationsRu();
+    case 'zh': return AppLocalizationsZh();
   }
 
   throw FlutterError(
     'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
     'an issue with the localizations generation tool. Please file an issue '
     'on GitHub with a reproducible sample app and the gen-l10n configuration '
-    'that was used.',
+    'that was used.'
   );
 }

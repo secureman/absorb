@@ -18,8 +18,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get offline => 'Offline';
 
   @override
-  String get stillOffline =>
-      'Immer noch offline. Tippe, um es erneut zu versuchen.';
+  String get stillOffline => 'Immer noch offline. Tippe, um es erneut zu versuchen.';
 
   @override
   String get retry => 'Erneut versuchen';
@@ -28,15 +27,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get listsNone => 'No collections or playlists';
 
   @override
-  String get listsNoneHint =>
-      'Collections and playlists are made on your Audiobookshelf server, and show up here.';
+  String get listsNoneHint => 'Collections and playlists are made on your Audiobookshelf server, and show up here.';
 
   @override
   String get listsLoadFailed => 'Couldn\'t load your lists';
 
   @override
-  String get listsLoadFailedHint =>
-      'Absorb couldn\'t reach your server for collections and playlists.';
+  String get listsLoadFailedHint => 'Absorb couldn\'t reach your server for collections and playlists.';
 
   @override
   String get cancel => 'Abbrechen';
@@ -135,15 +132,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get yourLibraryIsEmpty => 'Deine Bibliothek ist leer';
 
   @override
-  String get downloadBooksWhileOnline =>
-      'Lade Bücher herunter, solange du online bist, um sie offline zu hören';
+  String get downloadBooksWhileOnline => 'Lade Bücher herunter, solange du online bist, um sie offline zu hören';
 
   @override
   String get customizeHome => 'Startseite anpassen';
 
   @override
-  String get dragToReorderTapEye =>
-      'Zum Umsortieren ziehen, Auge antippen zum Ein-/Ausblenden';
+  String get dragToReorderTapEye => 'Zum Umsortieren ziehen, Auge antippen zum Ein-/Ausblenden';
 
   @override
   String get loginTagline => 'Start Absorbing';
@@ -158,8 +153,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get loginServerHint => 'my.server.com';
 
   @override
-  String get loginServerHelper =>
-      'IP:Port funktioniert auch (z. B. 192.168.1.5:13378)';
+  String get loginServerHelper => 'IP:Port funktioniert auch (z. B. 192.168.1.5:13378)';
 
   @override
   String get loginCouldNotReachServer => 'Server nicht erreichbar';
@@ -171,8 +165,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get loginCustomHttpHeaders => 'Eigene HTTP-Header';
 
   @override
-  String get loginCustomHeadersDescription =>
-      'Für Cloudflare-Tunnel oder Reverse-Proxys, die zusätzliche Header benötigen. Header hinzufügen, bevor du die Server-URL eingibst.';
+  String get loginCustomHeadersDescription => 'Für Cloudflare-Tunnel oder Reverse-Proxys, die zusätzliche Header benötigen. Header hinzufügen, bevor du die Server-URL eingibst.';
 
   @override
   String get loginHeaderName => 'Header-Name';
@@ -187,15 +180,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get loginSelfSignedCertificates => 'Selbstsignierte Zertifikate';
 
   @override
-  String get loginTrustAllCertificates =>
-      'Allen Zertifikaten vertrauen (für selbstsignierte / eigene CA-Setups)';
+  String get loginTrustAllCertificates => 'Allen Zertifikaten vertrauen (für selbstsignierte / eigene CA-Setups)';
 
   @override
   String get loginApiKey => 'API-Schlüssel';
 
   @override
-  String get loginApiKeyDescription =>
-      'Verwende einen vom Admin generierten API-Schlüssel statt Benutzername/Passwort. Praktisch, wenn die Token-Erneuerung für dein Konto fehlschlägt.';
+  String get loginApiKeyDescription => 'Verwende einen vom Admin generierten API-Schlüssel statt Benutzername/Passwort. Praktisch, wenn die Token-Erneuerung für dein Konto fehlschlägt.';
 
   @override
   String get loginWaitingForSso => 'Warte auf SSO...';
@@ -240,16 +231,13 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get adminSetupFileServerUrl =>
-      'Server-URL, die der neue Benutzer verwenden wird';
+  String get adminSetupFileServerUrl => 'Server-URL, die der neue Benutzer verwenden wird';
 
   @override
-  String get adminSetupFileNoteWithHeaders =>
-      'Ein API-Key und die benutzerdefinierten Header werden mit eingeschlossen, um die Anmeldung auf dem Server zu ermöglichen. Behandle den Link wie ein Passwort.';
+  String get adminSetupFileNoteWithHeaders => 'Ein API-Key und die benutzerdefinierten Header werden mit eingeschlossen, um die Anmeldung auf dem Server zu ermöglichen. Behandle den Link wie ein Passwort.';
 
   @override
-  String get adminSetupFileNote =>
-      'Ein spezieller API-Schlüssel wird hinzugefügt. Behandle den Link wie ein Passwort.';
+  String get adminSetupFileNote => 'Ein spezieller API-Schlüssel wird hinzugefügt. Behandle den Link wie ein Passwort.';
 
   @override
   String get adminSetupFileCreate => 'Link erstellen';
@@ -258,8 +246,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get adminSetupFileSaveTitle => 'Setup Datei speichern';
 
   @override
-  String get adminSetupFileKeyError =>
-      'Für diesen Benutzer konnte kein API Key erstellt werden';
+  String get adminSetupFileKeyError => 'Für diesen Benutzer konnte kein API Key erstellt werden';
 
   @override
   String adminSetupFileSaved(String username) {
@@ -297,8 +284,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get setupLinkSaveFile => 'Setup Datei speichern';
 
   @override
-  String get setupLinkQrError =>
-      'Dieser Setup-Link ist zu groß für einen QR-Code. Teile stattdessen den Link.';
+  String get setupLinkQrError => 'Dieser Setup-Link ist zu groß für einen QR-Code. Teile stattdessen den Link.';
 
   @override
   String setupLinkShareSubject(String username) {
@@ -314,8 +300,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get setupLinkInvalid =>
-      'Dieser Anmelde-Link ist ungültig oder unvollständig';
+  String get setupLinkInvalid => 'Dieser Anmelde-Link ist ungültig oder unvollständig';
 
   @override
   String get setupLinkSigningIn => 'Anmelde-Link wird überprüft...';
@@ -324,8 +309,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get loginPasteLink => 'Anmelde-Link einfügen';
 
   @override
-  String get loginPasteLinkHelp =>
-      'Füge den vollständigen Anmelde-Link ein, den du erhalten hast. Behandle ihn wie ein Passwort.';
+  String get loginPasteLinkHelp => 'Füge den vollständigen Anmelde-Link ein, den du erhalten hast. Behandle ihn wie ein Passwort.';
 
   @override
   String get loginFailed => 'Anmeldung fehlgeschlagen';
@@ -334,8 +318,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get loginSsoFailed => 'SSO-Anmeldung fehlgeschlagen oder abgebrochen';
 
   @override
-  String get loginSsoAuthFailed =>
-      'SSO-Authentifizierung fehlgeschlagen. Bitte versuche es erneut.';
+  String get loginSsoAuthFailed => 'SSO-Authentifizierung fehlgeschlagen. Bitte versuche es erneut.';
 
   @override
   String get loginRestoreFromBackup => 'Importieren';
@@ -352,8 +335,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get loginRestoreBackupNoAccounts =>
-      'Damit werden alle Einstellungen wiederhergestellt. Es waren keine Konten in diesem Backup enthalten.';
+  String get loginRestoreBackupNoAccounts => 'Damit werden alle Einstellungen wiederhergestellt. Es waren keine Konten in diesem Backup enthalten.';
 
   @override
   String get loginRestore => 'Wiederherstellen';
@@ -364,8 +346,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get loginSessionExpired =>
-      'Einstellungen wiederhergestellt. Sitzung abgelaufen - melde dich an, um fortzufahren.';
+  String get loginSessionExpired => 'Einstellungen wiederhergestellt. Sitzung abgelaufen - melde dich an, um fortzufahren.';
 
   @override
   String get loginSettingsRestored => 'Einstellungen wiederhergestellt';
@@ -382,8 +363,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get libraryTitle => 'Bibliothek';
 
   @override
-  String get librarySearchBooksHint =>
-      'Bücher, Serien, Autoren, Sprecher suchen...';
+  String get librarySearchBooksHint => 'Bücher, Serien, Autoren, Sprecher suchen...';
 
   @override
   String get librarySearchShowsHint => 'Sendungen und Episoden suchen...';
@@ -425,12 +405,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get libraryNoBooksWithEbooks => 'Keine Bücher mit eBooks';
 
   @override
-  String get libraryNoBooksMissingMetadata =>
-      'Diese Metadaten fehlen in keinem Buch';
+  String get libraryNoBooksMissingMetadata => 'Diese Metadaten fehlen in keinem Buch';
 
   @override
-  String get libraryNoItemsMatchingFilter =>
-      'Keine Elemente entsprechen diesem Filter';
+  String get libraryNoItemsMatchingFilter => 'Keine Elemente entsprechen diesem Filter';
 
   @override
   String libraryNoBooksInGenre(String genre) {
@@ -658,8 +636,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get absorbingDone => 'Fertig';
 
   @override
-  String get absorbingNoDownloadedEpisodes =>
-      'Keine heruntergeladenen Episoden';
+  String get absorbingNoDownloadedEpisodes => 'Keine heruntergeladenen Episoden';
 
   @override
   String get absorbingNoDownloadedBooks => 'Keine heruntergeladenen Bücher';
@@ -671,20 +648,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get absorbingNothingAbsorbingYet => 'Noch nichts am Absorbing';
 
   @override
-  String get absorbingDownloadEpisodesToListen =>
-      'Episoden herunterladen, um offline zu hören';
+  String get absorbingDownloadEpisodesToListen => 'Episoden herunterladen, um offline zu hören';
 
   @override
-  String get absorbingDownloadBooksToListen =>
-      'Bücher herunterladen, um offline zu hören';
+  String get absorbingDownloadBooksToListen => 'Bücher herunterladen, um offline zu hören';
 
   @override
-  String get absorbingStartEpisodeFromShows =>
-      'Starte eine Episode aus dem Sendungen-Tab';
+  String get absorbingStartEpisodeFromShows => 'Starte eine Episode aus dem Sendungen-Tab';
 
   @override
-  String get absorbingStartBookFromLibrary =>
-      'Starte ein Buch aus dem Bibliothek-Tab';
+  String get absorbingStartBookFromLibrary => 'Starte ein Buch aus dem Bibliothek-Tab';
 
   @override
   String get carModeTitle => 'Auto-Modus';
@@ -740,8 +713,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get downloadsDeleteContent =>
-      'Heruntergeladene Dateien werden von diesem Gerät entfernt.';
+  String get downloadsDeleteContent => 'Heruntergeladene Dateien werden von diesem Gerät entfernt.';
 
   @override
   String downloadsDeletedCount(int count) {
@@ -862,8 +834,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get bookmarksDeleteContent =>
-      'Das kann nicht rückgängig gemacht werden.';
+  String get bookmarksDeleteContent => 'Das kann nicht rückgängig gemacht werden.';
 
   @override
   String bookmarksDeletedCount(int count) {
@@ -1100,8 +1071,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get statsTimeSavedReset => 'Gesparte Zeit zurücksetzen';
 
   @override
-  String get statsTimeSavedResetConfirm =>
-      'Die gesparte Zeit beginnt ab heute wieder zu zählen.';
+  String get statsTimeSavedResetConfirm => 'Die gesparte Zeit beginnt ab heute wieder zu zählen.';
 
   @override
   String get statsTimeSavedResetDone => 'Gesparte Zeit zurückgesetzt';
@@ -1172,22 +1142,19 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settingsPodcastTab => 'Podcast-Tab';
 
   @override
-  String get settingsPodcastTabDesc =>
-      'Gib einer Podcast-Bibliothek einen eigenen Tab in der unteren Leiste';
+  String get settingsPodcastTabDesc => 'Gib einer Podcast-Bibliothek einen eigenen Tab in der unteren Leiste';
 
   @override
   String get settingsPodcastTabLibrary => 'Podcasts Registerkarte';
 
   @override
-  String get settingsMergeImpliedByPodcastTab =>
-      'Immer eingeschaltet, während der Podcasts-Tab aktiviert ist';
+  String get settingsMergeImpliedByPodcastTab => 'Immer eingeschaltet, während der Podcasts-Tab aktiviert ist';
 
   @override
   String get settingsEpisodeNotifs => 'Benachrichtigungseinstellungen';
 
   @override
-  String get settingsEpisodeNotifsDesc =>
-      'Abonnierte Podcasts im Hintergrund prüfen';
+  String get settingsEpisodeNotifsDesc => 'Abonnierte Podcasts im Hintergrund prüfen';
 
   @override
   String get notifIntervalOff => 'Aus';
@@ -1206,12 +1173,10 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get settingsBatteryUnrestricted =>
-      'Unbeschränkten Akkuverbrauch zulassen';
+  String get settingsBatteryUnrestricted => 'Unbeschränkten Akkuverbrauch zulassen';
 
   @override
-  String get settingsBatteryUnrestrictedDesc =>
-      'Hindert das System daran, Hintergrundüberprüfungen auf einigen Telefonen anzuhalten';
+  String get settingsBatteryUnrestrictedDesc => 'Hindert das System daran, Hintergrundüberprüfungen auf einigen Telefonen anzuhalten';
 
   @override
   String get appShellPressBackToExit => 'Erneut zurück drücken zum Beenden';
@@ -1229,8 +1194,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get languageSystemDefault => 'Systemstandard';
 
   @override
-  String get languageHelpTranslateInvite =>
-      'Möchtest du Absorb in deine Sprache übersetzen?';
+  String get languageHelpTranslateInvite => 'Möchtest du Absorb in deine Sprache übersetzen?';
 
   @override
   String get themeLabel => 'Theme';
@@ -1251,12 +1215,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get colorSourceLabel => 'Farbquelle';
 
   @override
-  String get colorSourceCoverDescription =>
-      'App-Farben richten sich nach dem Cover des aktuell laufenden Buchs';
+  String get colorSourceCoverDescription => 'App-Farben richten sich nach dem Cover des aktuell laufenden Buchs';
 
   @override
-  String get colorSourceWallpaperDescription =>
-      'App-Farben richten sich nach deinem System-Hintergrundbild';
+  String get colorSourceWallpaperDescription => 'App-Farben richten sich nach deinem System-Hintergrundbild';
 
   @override
   String get colorSourceWallpaper => 'Hintergrundbild';
@@ -1280,26 +1242,22 @@ class AppLocalizationsDe extends AppLocalizations {
   String get useColorEverywhereLabel => 'Diese Farbe überall verwenden';
 
   @override
-  String get useColorEverywhereSubtitle =>
-      'Nutze die benutzerdefinierte Farbe statt der dynamischen für die Buchdetails und die Wiedergabekarten';
+  String get useColorEverywhereSubtitle => 'Nutze die benutzerdefinierte Farbe statt der dynamischen für die Buchdetails und die Wiedergabekarten';
 
   @override
   String get flatBackgroundLabel => 'Flacher Hintergrund';
 
   @override
-  String get flatBackgroundSubtitle =>
-      'Hintergrundverlauf entfernen. Schwarz im Dunkelmodus für OLED-Bildschirme.';
+  String get flatBackgroundSubtitle => 'Hintergrundverlauf entfernen. Schwarz im Dunkelmodus für OLED-Bildschirme.';
 
   @override
   String get einkModeLabel => 'E-Ink Modus';
 
   @override
-  String get einkModeSubtitle =>
-      'High-contrast black and white with no animations, made for e-ink screens';
+  String get einkModeSubtitle => 'High-contrast black and white with no animations, made for e-ink screens';
 
   @override
-  String get einkModeIntroBody =>
-      'Made for e-ink screens. The app switches to a flat black-and-white look with high contrast, animations are turned off, the playing card loses its background, and the live server connection stays off to save battery. Playback and progress still sync normally. Your appearance settings are kept and come back when you turn this off.';
+  String get einkModeIntroBody => 'Made for e-ink screens. The app switches to a flat black-and-white look with high contrast, animations are turned off, the playing card loses its background, and the live server connection stays off to save battery. Playback and progress still sync normally. Your appearance settings are kept and come back when you turn this off.';
 
   @override
   String get einkModeIntroConfirm => 'Einschalten';
@@ -1311,8 +1269,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get startScreenLabel => 'Startbildschirm';
 
   @override
-  String get startScreenSubtitle =>
-      'Welcher Tab beim Start der App geöffnet wird';
+  String get startScreenSubtitle => 'Welcher Tab beim Start der App geöffnet wird';
 
   @override
   String get startScreenHome => 'Start';
@@ -1333,8 +1290,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get disablePageFadeOnSubtitle => 'Seiten wechseln sofort';
 
   @override
-  String get disablePageFadeOffSubtitle =>
-      'Seiten blenden beim Tab-Wechsel über';
+  String get disablePageFadeOffSubtitle => 'Seiten blenden beim Tab-Wechsel über';
 
   @override
   String get rectangleBookCovers => 'Rechteckige Buchcover';
@@ -1343,8 +1299,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get progressTextSize => 'Fortschritts-Textgröße';
 
   @override
-  String get rectangleBookCoversOnSubtitle =>
-      'Cover werden im 2:3-Buchformat angezeigt';
+  String get rectangleBookCoversOnSubtitle => 'Cover werden im 2:3-Buchformat angezeigt';
 
   @override
   String get rectangleBookCoversOffSubtitle => 'Cover sind quadratisch';
@@ -1371,19 +1326,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get fullScreenPlayer => 'Vollbild-Player';
 
   @override
-  String get fullScreenPlayerOnSubtitle =>
-      'An - Bücher öffnen sich beim Abspielen im Vollbild';
+  String get fullScreenPlayerOnSubtitle => 'An - Bücher öffnen sich beim Abspielen im Vollbild';
 
   @override
-  String get fullScreenPlayerOffSubtitle =>
-      'Aus - Wiedergabe in der Kartenansicht';
+  String get fullScreenPlayerOffSubtitle => 'Aus - Wiedergabe in der Kartenansicht';
 
   @override
   String get fullBookScrubber => 'Ganzes-Buch-Scrubber';
 
   @override
-  String get fullBookScrubberOnSubtitle =>
-      'An - durchziehbarer Slider über das gesamte Buch';
+  String get fullBookScrubberOnSubtitle => 'An - durchziehbarer Slider über das gesamte Buch';
 
   @override
   String get fullBookScrubberOffSubtitle => 'Aus - nur Fortschrittsbalken';
@@ -1401,23 +1353,19 @@ class AppLocalizationsDe extends AppLocalizations {
   String get cardScrubbersLocked => 'Gesperrt';
 
   @override
-  String get cardScrubbersBothSubtitle =>
-      'Vollständige Buch- und Kapitelleisten können suchen';
+  String get cardScrubbersBothSubtitle => 'Vollständige Buch- und Kapitelleisten können suchen';
 
   @override
-  String get cardScrubbersChapterSubtitle =>
-      'Nur die Kapitelleiste kann suchen';
+  String get cardScrubbersChapterSubtitle => 'Nur die Kapitelleiste kann suchen';
 
   @override
-  String get cardScrubbersLockedSubtitle =>
-      'Fortschritt wird angezeigt, ohne zu suchen';
+  String get cardScrubbersLockedSubtitle => 'Fortschritt wird angezeigt, ohne zu suchen';
 
   @override
   String get speedAdjustedTime => 'Geschwindigkeitsangepasste Zeit';
 
   @override
-  String get speedAdjustedTimeOnSubtitle =>
-      'An - verbleibende Zeit berücksichtigt die Wiedergabegeschwindigkeit';
+  String get speedAdjustedTimeOnSubtitle => 'An - verbleibende Zeit berücksichtigt die Wiedergabegeschwindigkeit';
 
   @override
   String get speedAdjustedTimeOffSubtitle => 'Aus - zeigt die reine Audiodauer';
@@ -1426,8 +1374,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get buttonLayout => 'Button-Anordnung';
 
   @override
-  String get buttonLayoutSubtitle =>
-      'Wie die Aktions-Buttons auf der Karte angeordnet sind';
+  String get buttonLayoutSubtitle => 'Wie die Aktions-Buttons auf der Karte angeordnet sind';
 
   @override
   String get whenAbsorbed => 'Beim Absorb';
@@ -1436,12 +1383,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get whenAbsorbedInfoTitle => 'Beim Absorb';
 
   @override
-  String get whenAbsorbedInfoContent =>
-      'Steuert, was mit einer Absorbing-Karte passiert, wenn du ein Buch oder eine Episode beendest.\n\nBeendete Karten werden automatisch von deinem Absorbing-Bildschirm entfernt.';
+  String get whenAbsorbedInfoContent => 'Steuert, was mit einer Absorbing-Karte passiert, wenn du ein Buch oder eine Episode beendest.\n\nBeendete Karten werden automatisch von deinem Absorbing-Bildschirm entfernt.';
 
   @override
-  String get whenAbsorbedSubtitle =>
-      'Was mit der Absorbing-Karte passiert, wenn ein Buch oder eine Episode endet';
+  String get whenAbsorbedSubtitle => 'Was mit der Absorbing-Karte passiert, wenn ein Buch oder eine Episode endet';
 
   @override
   String get whenAbsorbedShowOverlay => 'Overlay anzeigen';
@@ -1456,16 +1401,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get mergeLibrariesInfoTitle => 'Bibliotheken zusammenführen';
 
   @override
-  String get mergeLibrariesInfoContent =>
-      'Wenn aktiviert, zeigt der Absorbing-Bildschirm alle deine angefangenen Bücher und Podcasts aus jeder Bibliothek in einer Ansicht. Wenn deaktiviert, werden nur Inhalte aus der aktuell ausgewählten Bibliothek angezeigt.';
+  String get mergeLibrariesInfoContent => 'Wenn aktiviert, zeigt der Absorbing-Bildschirm alle deine angefangenen Bücher und Podcasts aus jeder Bibliothek in einer Ansicht. Wenn deaktiviert, werden nur Inhalte aus der aktuell ausgewählten Bibliothek angezeigt.';
 
   @override
-  String get mergeLibrariesOnSubtitle =>
-      'Absorbing-Seite zeigt Inhalte aus allen Bibliotheken';
+  String get mergeLibrariesOnSubtitle => 'Absorbing-Seite zeigt Inhalte aus allen Bibliotheken';
 
   @override
-  String get mergeLibrariesOffSubtitle =>
-      'Absorbing-Seite zeigt nur die aktuelle Bibliothek';
+  String get mergeLibrariesOffSubtitle => 'Absorbing-Seite zeigt nur die aktuelle Bibliothek';
 
   @override
   String get queueMode => 'Warteschlangenmodus';
@@ -1477,15 +1419,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get queueModeInfoOff => 'Aus';
 
   @override
-  String get queueModeInfoOffDesc =>
-      'Die Wiedergabe stoppt, wenn das aktuelle Buch oder die Episode endet.';
+  String get queueModeInfoOffDesc => 'Die Wiedergabe stoppt, wenn das aktuelle Buch oder die Episode endet.';
 
   @override
   String get queueModeInfoManual => 'Manuelle Warteschlange';
 
   @override
-  String get queueModeInfoManualDesc =>
-      'Deine Absorbing-Karten funktionieren wie eine Playlist. Wenn eine endet, läuft die nächste noch nicht beendete Karte automatisch weiter. Füge Inhalte über den Button \"Zu Absorbing hinzufügen\" bei einem Buch oder einer Episode hinzu und sortiere sie auf dem Absorbing-Bildschirm um.';
+  String get queueModeInfoManualDesc => 'Deine Absorbing-Karten funktionieren wie eine Playlist. Wenn eine endet, läuft die nächste noch nicht beendete Karte automatisch weiter. Füge Inhalte über den Button \"Zu Absorbing hinzufügen\" bei einem Buch oder einer Episode hinzu und sortiere sie auf dem Absorbing-Bildschirm um.';
 
   @override
   String get queueModeOff => 'Aus';
@@ -1506,8 +1446,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get queueModeInfoPlaylist => 'Playlist Warteschlange';
 
   @override
-  String get queueModeInfoPlaylistDesc =>
-      'Spielt von einer Wiedergabeliste alle Einträge der Reihenfolge nach ab und überspringt bereits abgeschlossene Elemente. Die Wiedergabe stoppt am Ende der Liste.';
+  String get queueModeInfoPlaylistDesc => 'Spielt von einer Wiedergabeliste alle Einträge der Reihenfolge nach ab und überspringt bereits abgeschlossene Elemente. Die Wiedergabe stoppt am Ende der Liste.';
 
   @override
   String get queuePlaylistPickerTitle => 'Wähle eine Playlist';
@@ -1521,8 +1460,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get queueModePlaylistHint =>
-      'Starte eine Wiedergabeliste-Warteschlange, indem du eine Wiedergabeliste auf der Startseite öffnest.';
+  String get queueModePlaylistHint => 'Starte eine Wiedergabeliste-Warteschlange, indem du eine Wiedergabeliste auf der Startseite öffnest.';
 
   @override
   String get exit => 'Beenden';
@@ -1536,8 +1474,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get nothingUpNext => '\"Als Nächstes\" ist leer';
 
   @override
-  String get showUpNextLabel =>
-      '\"Als Nächstes\" auf der Absorbing Seite anzeigen';
+  String get showUpNextLabel => '\"Als Nächstes\" auf der Absorbing Seite anzeigen';
 
   @override
   String get openSeries => 'Serie öffnen';
@@ -1564,20 +1501,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get autoDownloadQueue => 'Auto-Download-Warteschlange';
 
   @override
-  String get autoDownloadThisSeriesLabel =>
-      'Diese Serie automatisch herunterladen';
+  String get autoDownloadThisSeriesLabel => 'Diese Serie automatisch herunterladen';
 
   @override
-  String get autoDownloadThisShowLabel =>
-      'Diesen Podcast automatisch herunterladen';
+  String get autoDownloadThisShowLabel => 'Diesen Podcast automatisch herunterladen';
 
   @override
-  String get autoDownloadThisPlaylistLabel =>
-      'Wiedergabeliste automatisch herunterladen';
+  String get autoDownloadThisPlaylistLabel => 'Wiedergabeliste automatisch herunterladen';
 
   @override
-  String get autoDownloadThisCollectionLabel =>
-      'Diese Sammlung automatisch herunterladen';
+  String get autoDownloadThisCollectionLabel => 'Diese Sammlung automatisch herunterladen';
 
   @override
   String autoDownloadQueueOnSubtitle(int count) {
@@ -1597,8 +1530,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get defaultSpeed => 'Standardgeschwindigkeit';
 
   @override
-  String get defaultSpeedSubtitle =>
-      'Neue Bücher starten mit dieser Geschwindigkeit - jedes Buch merkt sich seine eigene';
+  String get defaultSpeedSubtitle => 'Neue Bücher starten mit dieser Geschwindigkeit - jedes Buch merkt sich seine eigene';
 
   @override
   String get skipBack => 'Zurückspulen';
@@ -1607,19 +1539,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get skipForward => 'Vorspulen';
 
   @override
-  String get iosLockScreenSkipHint =>
-      'The lock screen only draws the numbers iOS has icons for (5, 10, 15, 30, 45, 60, 75, 90). Other amounts show + on the button but still skip by your setting.';
+  String get iosLockScreenSkipHint => 'The lock screen only draws the numbers iOS has icons for (5, 10, 15, 30, 45, 60, 75, 90). Other amounts show + on the button but still skip by your setting.';
 
   @override
   String get longSkipButtons => 'Lange Überspringen Tasten';
 
   @override
-  String get longSkipButtonsOnSubtitle =>
-      'An - Der Player zeigt ein zweites, größeres Überspringen Paar';
+  String get longSkipButtonsOnSubtitle => 'An - Der Player zeigt ein zweites, größeres Überspringen Paar';
 
   @override
-  String get longSkipButtonsOffSubtitle =>
-      'Aus - nur die regulären Überspringen Schaltflächen';
+  String get longSkipButtonsOffSubtitle => 'Aus - nur die regulären Überspringen Schaltflächen';
 
   @override
   String get longSkipBack => 'Langes Zurückspringen';
@@ -1643,12 +1572,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get showSubtitles => 'Show subtitles';
 
   @override
-  String get showSubtitlesOnSubtitle =>
-      'Subtitles show under book titles in the library and on home';
+  String get showSubtitlesOnSubtitle => 'Subtitles show under book titles in the library and on home';
 
   @override
-  String get showSubtitlesOffSubtitle =>
-      'Off - subtitles only on the book details sheet';
+  String get showSubtitlesOffSubtitle => 'Off - subtitles only on the book details sheet';
 
   @override
   String get subtitleVisibilityLabel => 'Subtitles';
@@ -1671,12 +1598,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get currentLibrarySkipOverride => 'Eigene Überspringen Länge';
 
   @override
-  String get currentLibrarySkipOverrideOnSubtitle =>
-      'An - diese Bibliothek verwendet eigene Überspringen-längen';
+  String get currentLibrarySkipOverrideOnSubtitle => 'An - diese Bibliothek verwendet eigene Überspringen-längen';
 
   @override
-  String get currentLibrarySkipOverrideOffSubtitle =>
-      'Aus - diese Bibliothek verwendet die globalen Überspringen-längen';
+  String get currentLibrarySkipOverrideOffSubtitle => 'Aus - diese Bibliothek verwendet die globalen Überspringen-längen';
 
   @override
   String get currentLibrarySkipBack => 'Zurückspringen';
@@ -1685,47 +1610,37 @@ class AppLocalizationsDe extends AppLocalizations {
   String get currentLibrarySkipForward => 'Vorwärts springen';
 
   @override
-  String get chapterProgressInNotification =>
-      'Kapitelfortschritt in Benachrichtigung & Android Auto';
+  String get chapterProgressInNotification => 'Kapitelfortschritt in Benachrichtigung & Android Auto';
 
   @override
-  String get chapterProgressOnSubtitle =>
-      'An - Benachrichtigung & Android Auto zeigen Kapitel Fortschritt';
+  String get chapterProgressOnSubtitle => 'An - Benachrichtigung & Android Auto zeigen Kapitel Fortschritt';
 
   @override
-  String get chapterProgressOffSubtitle =>
-      'Aus - Gesamtfortschritt des Buches wird angezeigt';
+  String get chapterProgressOffSubtitle => 'Aus - Gesamtfortschritt des Buches wird angezeigt';
 
   @override
-  String get chapterProgressInNotificationIos =>
-      'Kapitel Fortschritt auf Sperrbildschirm & CarPlay';
+  String get chapterProgressInNotificationIos => 'Kapitel Fortschritt auf Sperrbildschirm & CarPlay';
 
   @override
-  String get chapterProgressOnSubtitleIos =>
-      'An - Sperrbildschirm & CarPlay zeigen Kapitel Fortschritt';
+  String get chapterProgressOnSubtitleIos => 'An - Sperrbildschirm & CarPlay zeigen Kapitel Fortschritt';
 
   @override
-  String get speedBookmarkInControls =>
-      'Geschwindigkeit & Lesezeichen in Mediensteuerung';
+  String get speedBookmarkInControls => 'Geschwindigkeit & Lesezeichen in Mediensteuerung';
 
   @override
-  String get speedBookmarkOnSubtitle =>
-      'An - Benachrichtigung zeigt Geschwindigkeit & Lesezeichen; Kapitel Überspringen bleibt in Android Auto';
+  String get speedBookmarkOnSubtitle => 'An - Benachrichtigung zeigt Geschwindigkeit & Lesezeichen; Kapitel Überspringen bleibt in Android Auto';
 
   @override
-  String get speedBookmarkOffSubtitle =>
-      'Aus - Benachrichtigung zeigt Kapitel-Überspringen; Geschwindigkeit & Lesezeichen bleiben in Android Auto';
+  String get speedBookmarkOffSubtitle => 'Aus - Benachrichtigung zeigt Kapitel-Überspringen; Geschwindigkeit & Lesezeichen bleiben in Android Auto';
 
   @override
   String get lockSeekBar => 'Suchleiste sperren';
 
   @override
-  String get lockSeekBarOnSubtitle =>
-      'An - Der Fortschrittsregler wird in den Benachrichtigungen, Sperrbildschirm und Auto angezeigt, ist aber nicht verschiebbar';
+  String get lockSeekBarOnSubtitle => 'An - Der Fortschrittsregler wird in den Benachrichtigungen, Sperrbildschirm und Auto angezeigt, ist aber nicht verschiebbar';
 
   @override
-  String get lockSeekBarOffSubtitle =>
-      'Aus - Verschiebe den Fortschrittsregler in den Benachrichtigungen, Sperrbildschirm und Auto zum umherspringen';
+  String get lockSeekBarOffSubtitle => 'Aus - Verschiebe den Fortschrittsregler in den Benachrichtigungen, Sperrbildschirm und Auto zum umherspringen';
 
   @override
   String get autoRewindOnResume => 'Auto-Zurückspulen beim Fortsetzen';
@@ -1751,8 +1666,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get rewindAlwaysLabel => 'Immer';
 
   @override
-  String get rewindAlwaysDescription =>
-      'Spult jedes Mal beim Fortsetzen zurück, auch nach kurzen Unterbrechungen';
+  String get rewindAlwaysDescription => 'Spult jedes Mal beim Fortsetzen zurück, auch nach kurzen Unterbrechungen';
 
   @override
   String rewindAfterDescription(String seconds) {
@@ -1763,8 +1677,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get chapterBarrier => 'Kapitelgrenze';
 
   @override
-  String get chapterBarrierSubtitle =>
-      'Nicht über den Anfang des aktuellen Kapitels hinaus zurückspulen';
+  String get chapterBarrierSubtitle => 'Nicht über den Anfang des aktuellen Kapitels hinaus zurückspulen';
 
   @override
   String get rewindInstant => 'Sofort';
@@ -1836,30 +1749,25 @@ class AppLocalizationsDe extends AppLocalizations {
   String get buttonDuringSleepTimer => 'Headphone button during wind-down';
 
   @override
-  String get buttonDuringSleepTimerHint =>
-      'In the final wind-down moments, one press resets the timer instead of pausing. Double press still skips.';
+  String get buttonDuringSleepTimerHint => 'In the final wind-down moments, one press resets the timer instead of pausing. Double press still skips.';
 
   @override
   String get resetTimerOnPause => 'Timer bei Pause zurücksetzen';
 
   @override
-  String get resetTimerOnPauseOnSubtitle =>
-      'Timer startet bei Fortsetzung von der vollen Dauer neu';
+  String get resetTimerOnPauseOnSubtitle => 'Timer startet bei Fortsetzung von der vollen Dauer neu';
 
   @override
-  String get resetTimerOnPauseOffSubtitle =>
-      'Timer läuft dort weiter, wo er aufgehört hat';
+  String get resetTimerOnPauseOffSubtitle => 'Timer läuft dort weiter, wo er aufgehört hat';
 
   @override
   String get fadeVolumeBeforeSleep => 'Lautstärke vor dem Sleep ausblenden';
 
   @override
-  String get fadeVolumeOnSubtitle =>
-      'Senkt die Lautstärke in den letzten 30 Sekunden allmählich ab';
+  String get fadeVolumeOnSubtitle => 'Senkt die Lautstärke in den letzten 30 Sekunden allmählich ab';
 
   @override
-  String get fadeVolumeOffSubtitle =>
-      'Wiedergabe stoppt sofort, wenn der Timer endet';
+  String get fadeVolumeOffSubtitle => 'Wiedergabe stoppt sofort, wenn der Timer endet';
 
   @override
   String get autoSleepTimer => 'Automatischer Sleep-Timer';
@@ -1870,8 +1778,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get autoSleepTimerOffSubtitle =>
-      'Sleep-Timer in einem Zeitfenster automatisch starten';
+  String get autoSleepTimerOffSubtitle => 'Sleep-Timer in einem Zeitfenster automatisch starten';
 
   @override
   String get windowStart => 'Fensterbeginn';
@@ -1922,20 +1829,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get downloadOverWifiOffSubtitle => 'Beliebige Verbindungsart';
 
   @override
-  String get autoDownloadOnWifi =>
-      'Automatisches Herunterladen von angefangenen Büchern';
+  String get autoDownloadOnWifi => 'Automatisches Herunterladen von angefangenen Büchern';
 
   @override
-  String get autoDownloadOnWifiInfoTitle =>
-      'Automatisches Herunterladen von angefangenen Büchern';
+  String get autoDownloadOnWifiInfoTitle => 'Automatisches Herunterladen von angefangenen Büchern';
 
   @override
-  String get autoDownloadOnWifiInfoContent =>
-      'Wenn du ein Hörbuch streamst, wird im Hintergrund automatisch das gesamte Buch zur Offline Nutzung heruntergeladen. Der Download beachtet deine obigen Einstellungen zum Download Netzwerk. Wähle \"Beliebige Verbindungsart\", wenn Downloads auch über die mobile Datenverbindung erfolgen sollen.';
+  String get autoDownloadOnWifiInfoContent => 'Wenn du ein Hörbuch streamst, wird im Hintergrund automatisch das gesamte Buch zur Offline Nutzung heruntergeladen. Der Download beachtet deine obigen Einstellungen zum Download Netzwerk. Wähle \"Beliebige Verbindungsart\", wenn Downloads auch über die mobile Datenverbindung erfolgen sollen.';
 
   @override
-  String get autoDownloadOnWifiOnSubtitle =>
-      'Gestreamte Bücher laden im Hintergrund automatisch herunter';
+  String get autoDownloadOnWifiOnSubtitle => 'Gestreamte Bücher laden im Hintergrund automatisch herunter';
 
   @override
   String get autoDownloadOnWifiOffSubtitle => 'Aus';
@@ -1947,8 +1850,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get autoDownload => 'Auto-Download';
 
   @override
-  String get autoDownloadSubtitle =>
-      'Aktiviere pro Serie, Podcast, Wiedergabeliste oder Sammlung über deren Detailseiten';
+  String get autoDownloadSubtitle => 'Aktiviere pro Serie, Podcast, Wiedergabeliste oder Sammlung über deren Detailseiten';
 
   @override
   String get autoDownloadEnabledFor => 'Eingeschaltet für';
@@ -1966,8 +1868,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get keepNextInfoTitle => 'Nächste behalten';
 
   @override
-  String get keepNextInfoContent =>
-      'Die Anzahl der Elemente, die heruntergeladen bleiben sollen, einschließlich des Elements, das du gerade hörst. Beispiel: \"Nächste 3 behalten\" bedeutet, das aktuelle Buch plus die nächsten 2 in der Serie oder im Podcast bleiben heruntergeladen.';
+  String get keepNextInfoContent => 'Die Anzahl der Elemente, die heruntergeladen bleiben sollen, einschließlich des Elements, das du gerade hörst. Beispiel: \"Nächste 3 behalten\" bedeutet, das aktuelle Buch plus die nächsten 2 in der Serie oder im Podcast bleiben heruntergeladen.';
 
   @override
   String get deleteAbsorbedDownloads => 'Absorbed Downloads löschen';
@@ -1976,16 +1877,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deleteAbsorbedDownloadsInfoTitle => 'Absorbed Downloads löschen';
 
   @override
-  String get deleteAbsorbedDownloadsInfoContent =>
-      'Wenn aktiviert, werden heruntergeladene Bücher oder Episoden automatisch von diesem Gerät gelöscht, nachdem du sie in Absorb zu Ende gehört hast. Wenn du einen Titel im Web oder auf einem anderen Gerät beendest, bleibt der Download hier erhalten.';
+  String get deleteAbsorbedDownloadsInfoContent => 'Wenn aktiviert, werden heruntergeladene Bücher oder Episoden automatisch von diesem Gerät gelöscht, nachdem du sie in Absorb zu Ende gehört hast. Wenn du einen Titel im Web oder auf einem anderen Gerät beendest, bleibt der Download hier erhalten.';
 
   @override
-  String get deleteAbsorbedOnSubtitle =>
-      'Beendete Elemente werden entfernt, um Platz zu sparen';
+  String get deleteAbsorbedOnSubtitle => 'Beendete Elemente werden entfernt, um Platz zu sparen';
 
   @override
-  String get deleteAbsorbedOffSubtitle =>
-      'Aus - beendete Downloads werden behalten';
+  String get deleteAbsorbedOffSubtitle => 'Aus - beendete Downloads werden behalten';
 
   @override
   String get downloadLocation => 'Download-Speicherort';
@@ -2013,15 +1911,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get streamingCacheInfoTitle => 'Streaming-Cache';
 
   @override
-  String get streamingCacheInfoContent =>
-      'Cached gestreamtes Audio auf der Festplatte, damit es nicht erneut heruntergeladen werden muss, wenn du zurückspulst oder Abschnitte erneut hörst. Der Cache wird automatisch verwaltet - älteste Dateien werden entfernt, wenn die Größenbegrenzung erreicht ist. Das ist getrennt von vollständig heruntergeladenen Büchern.';
+  String get streamingCacheInfoContent => 'Cached gestreamtes Audio auf der Festplatte, damit es nicht erneut heruntergeladen werden muss, wenn du zurückspulst oder Abschnitte erneut hörst. Der Cache wird automatisch verwaltet - älteste Dateien werden entfernt, wenn die Größenbegrenzung erreicht ist. Das ist getrennt von vollständig heruntergeladenen Büchern.';
 
   @override
   String get streamingCacheOff => 'Aus';
 
   @override
-  String get streamingCacheOffSubtitle =>
-      'Aus - Audio wird ohne Caching gestreamt';
+  String get streamingCacheOffSubtitle => 'Aus - Audio wird ohne Caching gestreamt';
 
   @override
   String streamingCacheOnSubtitle(int size) {
@@ -2041,19 +1937,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get hideEbookOnlyTitles => 'Nur-eBook-Titel ausblenden';
 
   @override
-  String get hideEbookOnlyOnSubtitle =>
-      'Bücher ohne Audiodateien werden ausgeblendet';
+  String get hideEbookOnlyOnSubtitle => 'Bücher ohne Audiodateien werden ausgeblendet';
 
   @override
-  String get hideEbookOnlyOffSubtitle =>
-      'Aus - alle Bibliothekselemente werden angezeigt';
+  String get hideEbookOnlyOffSubtitle => 'Aus - alle Bibliothekselemente werden angezeigt';
 
   @override
   String get showGoodreadsButton => 'Goodreads-Button anzeigen';
 
   @override
-  String get showGoodreadsOnSubtitle =>
-      'Buchdetails zeigen einen Link zu Goodreads';
+  String get showGoodreadsOnSubtitle => 'Buchdetails zeigen einen Link zu Goodreads';
 
   @override
   String get showGoodreadsOffSubtitle => 'Aus - Goodreads-Button ausgeblendet';
@@ -2065,23 +1958,19 @@ class AppLocalizationsDe extends AppLocalizations {
   String get notifications => 'Benachrichtigungen';
 
   @override
-  String get notificationsSubtitle =>
-      'Für Download-Fortschritt und Wiedergabesteuerung';
+  String get notificationsSubtitle => 'Für Download-Fortschritt und Wiedergabesteuerung';
 
   @override
-  String get notificationsAlreadyEnabled =>
-      'Benachrichtigungen sind bereits aktiviert';
+  String get notificationsAlreadyEnabled => 'Benachrichtigungen sind bereits aktiviert';
 
   @override
   String get unrestrictedBattery => 'Uneingeschränkte Akkunutzung';
 
   @override
-  String get unrestrictedBatterySubtitle =>
-      'Verhindert, dass Android die Hintergrundwiedergabe beendet';
+  String get unrestrictedBatterySubtitle => 'Verhindert, dass Android die Hintergrundwiedergabe beendet';
 
   @override
-  String get batteryAlreadyUnrestricted =>
-      'Akkunutzung ist bereits uneingeschränkt';
+  String get batteryAlreadyUnrestricted => 'Akkunutzung ist bereits uneingeschränkt';
 
   @override
   String get sectionIssuesAndSupport => 'Probleme & Support';
@@ -2108,19 +1997,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get enableLogging => 'Logging aktivieren';
 
   @override
-  String get enableLoggingOnSubtitle =>
-      'An - Logs werden in Datei gespeichert (Neustart nötig)';
+  String get enableLoggingOnSubtitle => 'An - Logs werden in Datei gespeichert (Neustart nötig)';
 
   @override
   String get enableLoggingOffSubtitle => 'Aus - keine Logs werden erfasst';
 
   @override
-  String get loggingEnabledSnackbar =>
-      'Logging aktiviert - App neu starten, um Aufzeichnung zu beginnen';
+  String get loggingEnabledSnackbar => 'Logging aktiviert - App neu starten, um Aufzeichnung zu beginnen';
 
   @override
-  String get loggingDisabledSnackbar =>
-      'Logging deaktiviert - App neu starten, um Aufzeichnung zu beenden';
+  String get loggingDisabledSnackbar => 'Logging deaktiviert - App neu starten, um Aufzeichnung zu beenden';
 
   @override
   String get sendLogs => 'Logs senden';
@@ -2143,8 +2029,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get clearLogsQuestion => 'Clear logs?';
 
   @override
-  String get clearLogsContent =>
-      'This can\'t be undone. Send them first if you might want them.';
+  String get clearLogsContent => 'This can\'t be undone. Send them first if you might want them.';
 
   @override
   String get sectionAdvanced => 'Erweitert';
@@ -2156,19 +2041,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get localServerInfoTitle => 'Lokaler Server';
 
   @override
-  String get localServerInfoContent =>
-      'Wenn du deinen Audiobookshelf-Server zu Hause betreibst, kannst du hier eine lokale/LAN-URL festlegen. Absorb wechselt automatisch zur schnelleren lokalen Verbindung, wenn erkannt wird, dass du in deinem Heimnetzwerk bist, und greift unterwegs auf deine Remote-URL zurück.';
+  String get localServerInfoContent => 'Wenn du deinen Audiobookshelf-Server zu Hause betreibst, kannst du hier eine lokale/LAN-URL festlegen. Absorb wechselt automatisch zur schnelleren lokalen Verbindung, wenn erkannt wird, dass du in deinem Heimnetzwerk bist, und greift unterwegs auf deine Remote-URL zurück.';
 
   @override
   String get localServerOnConnectedSubtitle => 'Verbunden über lokalen Server';
 
   @override
-  String get localServerOnRemoteSubtitle =>
-      'Aktiviert - Remote-Server wird verwendet';
+  String get localServerOnRemoteSubtitle => 'Aktiviert - Remote-Server wird verwendet';
 
   @override
-  String get localServerOffSubtitle =>
-      'Auto-Wechsel zu LAN-Server in deinem Heim-WLAN';
+  String get localServerOffSubtitle => 'Auto-Wechsel zu LAN-Server in deinem Heim-WLAN';
 
   @override
   String get localServerUrlLabel => 'URL des lokalen Servers';
@@ -2177,8 +2059,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get localServerUrlHint => 'http://192.168.1.100:13378';
 
   @override
-  String get localServerUrlSetSnackbar =>
-      'URL des lokalen Servers gesetzt - verbindet sich automatisch in deinem Heimnetzwerk';
+  String get localServerUrlSetSnackbar => 'URL des lokalen Servers gesetzt - verbindet sich automatisch in deinem Heimnetzwerk';
 
   @override
   String get disableAudioFocus => 'Audiofokus deaktivieren';
@@ -2187,23 +2068,19 @@ class AppLocalizationsDe extends AppLocalizations {
   String get disableAudioFocusInfoTitle => 'Audiofokus';
 
   @override
-  String get disableAudioFocusInfoContent =>
-      'Standardmäßig gibt Android jeweils einer App den Audio-\"Fokus\" - wenn Absorb spielt, pausiert anderes Audio (Musik, Videos). Wenn du den Audiofokus deaktivierst, kann Absorb neben anderen Apps wiedergegeben werden. Telefonate pausieren die Wiedergabe unabhängig von dieser Einstellung trotzdem.';
+  String get disableAudioFocusInfoContent => 'Standardmäßig gibt Android jeweils einer App den Audio-\"Fokus\" - wenn Absorb spielt, pausiert anderes Audio (Musik, Videos). Wenn du den Audiofokus deaktivierst, kann Absorb neben anderen Apps wiedergegeben werden. Telefonate pausieren die Wiedergabe unabhängig von dieser Einstellung trotzdem.';
 
   @override
-  String get disableAudioFocusOnSubtitle =>
-      'An - spielt neben anderem Audio (pausiert weiterhin bei Anrufen)';
+  String get disableAudioFocusOnSubtitle => 'An - spielt neben anderem Audio (pausiert weiterhin bei Anrufen)';
 
   @override
-  String get disableAudioFocusOffSubtitle =>
-      'Aus - anderes Audio pausiert, wenn Absorb spielt';
+  String get disableAudioFocusOffSubtitle => 'Aus - anderes Audio pausiert, wenn Absorb spielt';
 
   @override
   String get restartRequired => 'Neustart erforderlich';
 
   @override
-  String get restartRequiredContent =>
-      'Die Änderung des Audiofokus erfordert einen vollständigen Neustart. App jetzt schließen?';
+  String get restartRequiredContent => 'Die Änderung des Audiofokus erfordert einen vollständigen Neustart. App jetzt schließen?';
 
   @override
   String get closeApp => 'App schließen';
@@ -2221,27 +2098,22 @@ class AppLocalizationsDe extends AppLocalizations {
   String get mp3IndexSeekingInfoTitle => 'MP3-Indexsuche';
 
   @override
-  String get mp3IndexSeekingInfoContent =>
-      'Aktivieren dies nur, wenn deine MP3-Dateien nicht an die richtige Stelle springen. Dies ist gewöhnlicherweise eine Auswirkung von variablen Bitraten (VBR) MP3s. Die Indexsuche erstellt eine exakte Zeitkarte beim Wiedergeben der Datei, so dass ein Sprung ans Ende einer großen MP3 einen Moment dauern kann - vor allem beim Streamen, da die Datei bis zu diesem Punkt gelesen werden muss. Die Aktivierung wird erst beim nächsten Start eines Buches oder einer Podcast-Episode wirksam.';
+  String get mp3IndexSeekingInfoContent => 'Aktivieren dies nur, wenn deine MP3-Dateien nicht an die richtige Stelle springen. Dies ist gewöhnlicherweise eine Auswirkung von variablen Bitraten (VBR) MP3s. Die Indexsuche erstellt eine exakte Zeitkarte beim Wiedergeben der Datei, so dass ein Sprung ans Ende einer großen MP3 einen Moment dauern kann - vor allem beim Streamen, da die Datei bis zu diesem Punkt gelesen werden muss. Die Aktivierung wird erst beim nächsten Start eines Buches oder einer Podcast-Episode wirksam.';
 
   @override
-  String get mp3IndexSeekingOnSubtitle =>
-      'An - exakte Suche bei VBR MP3 Dateien';
+  String get mp3IndexSeekingOnSubtitle => 'An - exakte Suche bei VBR MP3 Dateien';
 
   @override
   String get mp3IndexSeekingOffSubtitle => 'Aus - normale Suche';
 
   @override
-  String get trustAllCertificatesInfoContent =>
-      'Aktiviere dies, wenn dein Audiobookshelf-Server ein selbstsigniertes Zertifikat oder eine eigene Root-CA verwendet. Wenn aktiviert, überspringt Absorb die TLS-Zertifikatsprüfung für alle Verbindungen. Aktiviere dies nur, wenn du deinem Netzwerk vertraust.';
+  String get trustAllCertificatesInfoContent => 'Aktiviere dies, wenn dein Audiobookshelf-Server ein selbstsigniertes Zertifikat oder eine eigene Root-CA verwendet. Wenn aktiviert, überspringt Absorb die TLS-Zertifikatsprüfung für alle Verbindungen. Aktiviere dies nur, wenn du deinem Netzwerk vertraust.';
 
   @override
-  String get trustAllCertificatesOnSubtitle =>
-      'An - alle Zertifikate werden akzeptiert';
+  String get trustAllCertificatesOnSubtitle => 'An - alle Zertifikate werden akzeptiert';
 
   @override
-  String get trustAllCertificatesOffSubtitle =>
-      'Aus - nur vertrauenswürdige Zertifikate akzeptiert';
+  String get trustAllCertificatesOffSubtitle => 'Aus - nur vertrauenswürdige Zertifikate akzeptiert';
 
   @override
   String get supportTheDev => 'Den Entwickler unterstützen';
@@ -2268,8 +2140,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get backupAndRestore => 'Sichern & Wiederherstellen';
 
   @override
-  String get backupAndRestoreSubtitle =>
-      'Alle Einstellungen in einer Datei speichern oder wiederherstellen';
+  String get backupAndRestoreSubtitle => 'Alle Einstellungen in einer Datei speichern oder wiederherstellen';
 
   @override
   String get backUp => 'Sichern';
@@ -2296,8 +2167,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get includeLoginInfoTitle => 'Login-Daten einschließen?';
 
   @override
-  String get includeLoginInfoContent =>
-      'Möchtest du die Login-Daten aller deiner gespeicherten Konten in die Sicherung einschließen?\n\nDas erleichtert die Wiederherstellung auf einem neuen Gerät, aber die Datei enthält dann deine Auth-Tokens.';
+  String get includeLoginInfoContent => 'Möchtest du die Login-Daten aller deiner gespeicherten Konten in die Sicherung einschließen?\n\nDas erleichtert die Wiederherstellung auf einem neuen Gerät, aber die Datei enthält dann deine Auth-Tokens.';
 
   @override
   String get noSettingsOnly => 'Nein, nur Einstellungen';
@@ -2309,8 +2179,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get backupSavedWithAccounts => 'Sicherung gespeichert (mit Konten)';
 
   @override
-  String get backupSavedSettingsOnly =>
-      'Sicherung gespeichert (nur Einstellungen)';
+  String get backupSavedSettingsOnly => 'Sicherung gespeichert (nur Einstellungen)';
 
   @override
   String backupFailed(String error) {
@@ -2321,8 +2190,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get restoreBackupTitle => 'Sicherung wiederherstellen?';
 
   @override
-  String get restoreBackupContent =>
-      'Dadurch werden alle deine aktuellen Einstellungen durch die Werte aus der Sicherung ersetzt.';
+  String get restoreBackupContent => 'Dadurch werden alle deine aktuellen Einstellungen durch die Werte aus der Sicherung ersetzt.';
 
   @override
   String fromAbsorbVersion(String version) {
@@ -2346,8 +2214,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get invalidBackupFile => 'Ungültige Sicherungsdatei';
 
   @override
-  String get settingsRestoredSuccessfully =>
-      'Einstellungen erfolgreich wiederhergestellt';
+  String get settingsRestoredSuccessfully => 'Einstellungen erfolgreich wiederhergestellt';
 
   @override
   String restoreFailed(String error) {
@@ -2358,8 +2225,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get logOutTitle => 'Abmelden?';
 
   @override
-  String get logOutContent =>
-      'Du wirst abgemeldet. Deine Downloads bleiben auf diesem Gerät.';
+  String get logOutContent => 'Du wirst abgemeldet. Deine Downloads bleiben auf diesem Gerät.';
 
   @override
   String get signOut => 'Abmelden';
@@ -2368,8 +2234,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get changePasswordTitle => 'Passwort ändern';
 
   @override
-  String get changePasswordSubtitle =>
-      'Aktualisiere sicher dein Audiobookshelf Passwort';
+  String get changePasswordSubtitle => 'Aktualisiere sicher dein Audiobookshelf Passwort';
 
   @override
   String get currentPassword => 'Aktuelles Passwort';
@@ -2381,41 +2246,34 @@ class AppLocalizationsDe extends AppLocalizations {
   String get confirmNewPassword => 'Neues Passwort bestätigen';
 
   @override
-  String get passwordChangeEffect =>
-      'Das Ändern deines Passworts meldet dich von allen anderen Audiobookshelf Sitzungen ab. Dieses Gerät bleibt angemeldet.';
+  String get passwordChangeEffect => 'Das Ändern deines Passworts meldet dich von allen anderen Audiobookshelf Sitzungen ab. Dieses Gerät bleibt angemeldet.';
 
   @override
   String get passwordFieldsRequired => 'Alle Passwortfelder ausfüllen';
 
   @override
-  String get passwordsDoNotMatch =>
-      'Die neuen Passwörter stimmen nicht überein';
+  String get passwordsDoNotMatch => 'Die neuen Passwörter stimmen nicht überein';
 
   @override
-  String get passwordChanged =>
-      'Passwort geändert. Andere angemeldete Geräte wurden getrennt.';
+  String get passwordChanged => 'Passwort geändert. Andere angemeldete Geräte wurden getrennt.';
 
   @override
   String get passwordInvalid => 'Das aktuelle Kennwort ist falsch';
 
   @override
-  String get passwordChangeUnsupported =>
-      'Diese Server-Version unterstützt keine sicheren Passwortänderungen in Absorb';
+  String get passwordChangeUnsupported => 'Diese Server-Version unterstützt keine sicheren Passwortänderungen in Absorb';
 
   @override
-  String get passwordChangeFailed =>
-      'Dein Passwort konnte nicht geändert werden';
+  String get passwordChangeFailed => 'Dein Passwort konnte nicht geändert werden';
 
   @override
-  String get otherUserPasswordResetWarning =>
-      'Das Ändern dieses Passworts meldet den Benutzer auf allen Geräten ab.';
+  String get otherUserPasswordResetWarning => 'Das Ändern dieses Passworts meldet den Benutzer auf allen Geräten ab.';
 
   @override
   String get manageSessionsTitle => 'Angemeldete Geräte';
 
   @override
-  String get manageSessionsSubtitle =>
-      'Audiobookshelf Sitzungen überprüfen und entfernen';
+  String get manageSessionsSubtitle => 'Audiobookshelf Sitzungen überprüfen und entfernen';
 
   @override
   String get sessionsCurrent => 'Aktuelles Gerät';
@@ -2435,16 +2293,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get sessionsLoadMore => 'Mehr laden';
 
   @override
-  String get sessionsUnsupported =>
-      'Das Session-Management benötigt Audiobookshelf 2.36 oder neuer.';
+  String get sessionsUnsupported => 'Das Session-Management benötigt Audiobookshelf 2.36 oder neuer.';
 
   @override
-  String get sessionsLoadFailed =>
-      'Angemeldete Geräte konnten nicht geladen werden';
+  String get sessionsLoadFailed => 'Angemeldete Geräte konnten nicht geladen werden';
 
   @override
-  String get sessionsLegacyNotice =>
-      'Dieser Login hat keine Sitzungsaktualisierung, daher kann Absorb dieses Gerät nicht in der Liste identifizieren.';
+  String get sessionsLegacyNotice => 'Dieser Login hat keine Sitzungsaktualisierung, daher kann Absorb dieses Gerät nicht in der Liste identifizieren.';
 
   @override
   String get sessionsRemove => 'Gerät abmelden';
@@ -2453,8 +2308,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get sessionsRemoveTitle => 'Dieses Gerät abmelden?';
 
   @override
-  String get sessionsRemoveContent =>
-      'Dies entfernt die Sitzungsaktualisierung. Der aktuelle Zugriff funktioniert eventuell weiter, bis das kurzlebige Token abläuft.';
+  String get sessionsRemoveContent => 'Dies entfernt die Sitzungsaktualisierung. Der aktuelle Zugriff funktioniert eventuell weiter, bis das kurzlebige Token abläuft.';
 
   @override
   String get sessionsRemoved => 'Gerät abgemeldet';
@@ -2469,8 +2323,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get sessionsSignOutAllTitle => 'Überall abmelden?';
 
   @override
-  String get sessionsSignOutAllContent =>
-      'Dies entfernt jede Sitzungsaktualisierung, einschließlich dieses Geräts. Vorhandene Zugriffs-Token können bis zum Ablauf funktionieren.';
+  String get sessionsSignOutAllContent => 'Dies entfernt jede Sitzungsaktualisierung, einschließlich dieses Geräts. Vorhandene Zugriffs-Token können bis zum Ablauf funktionieren.';
 
   @override
   String podcastScheduleServerTime(String timeZone) {
@@ -2478,8 +2331,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get podcastScheduleServerTimeUnknown =>
-      'Zeitplan verwendet die Serverzeit';
+  String get podcastScheduleServerTimeUnknown => 'Zeitplan verwendet die Serverzeit';
 
   @override
   String get editServerAddressTitle => 'Serveradresse bearbeiten';
@@ -2496,8 +2348,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get editServerAddressUpdated => 'Serveradresse aktualisiert';
 
   @override
-  String get editServerAddressFailed =>
-      'Serveradresse konnte nicht aktualisiert werden';
+  String get editServerAddressFailed => 'Serveradresse konnte nicht aktualisiert werden';
 
   @override
   String get editServerAddressAction => 'Serveradresse bearbeiten';
@@ -2517,12 +2368,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get editServerConnectionUpdated => 'Serververbindung aktualisiert';
 
   @override
-  String get editServerConnectionFailed =>
-      'Serververbindung konnte nicht aktualisiert werden';
+  String get editServerConnectionFailed => 'Serververbindung konnte nicht aktualisiert werden';
 
   @override
-  String get editCustomHeadersDescription =>
-      'Wird für Cloudflare Tunnel oder Reverse Proxies verwendet. Diese Header gelten nur für dieses gespeicherte Konto.';
+  String get editCustomHeadersDescription => 'Wird für Cloudflare Tunnel oder Reverse Proxies verwendet. Diese Header gelten nur für dieses gespeicherte Konto.';
 
   @override
   String get removeAccountAction => 'Konto entfernen';
@@ -2550,15 +2399,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get downloadLocationSheetTitle => 'Download-Speicherort';
 
   @override
-  String get downloadLocationSheetSubtitle =>
-      'Wähle, wo Hörbücher gespeichert werden';
+  String get downloadLocationSheetSubtitle => 'Wähle, wo Hörbücher gespeichert werden';
 
   @override
   String get currentLocation => 'Aktueller Speicherort';
 
   @override
-  String get existingDownloadsWarning =>
-      'Vorhandene Downloads bleiben an ihrem aktuellen Speicherort. Nur neue Downloads verwenden den neuen Pfad.';
+  String get existingDownloadsWarning => 'Vorhandene Downloads bleiben an ihrem aktuellen Speicherort. Nur neue Downloads verwenden den neuen Pfad.';
 
   @override
   String get chooseFolder => 'Ordner wählen';
@@ -2567,19 +2414,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get chooseDownloadFolder => 'Download-Ordner wählen';
 
   @override
-  String get storagePermissionDenied =>
-      'Speicherberechtigung dauerhaft verweigert - aktiviere sie in den App-Einstellungen';
+  String get storagePermissionDenied => 'Speicherberechtigung dauerhaft verweigert - aktiviere sie in den App-Einstellungen';
 
   @override
   String get openSettings => 'Einstellungen öffnen';
 
   @override
-  String get storagePermissionRequired =>
-      'Speicherberechtigung ist für eigene Download-Speicherorte erforderlich';
+  String get storagePermissionRequired => 'Speicherberechtigung ist für eigene Download-Speicherorte erforderlich';
 
   @override
-  String get cannotWriteToFolder =>
-      'Kann nicht in diesen Ordner schreiben - wähle einen anderen Speicherort oder gewähre in den Systemeinstellungen Dateizugriff';
+  String get cannotWriteToFolder => 'Kann nicht in diesen Ordner schreiben - wähle einen anderen Speicherort oder gewähre in den Systemeinstellungen Dateizugriff';
 
   @override
   String downloadLocationSetTo(String label) {
@@ -2597,10 +2441,8 @@ class AppLocalizationsDe extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other:
-          '$count Downloads liegen in einem alten benutzerdefinierten Ordner, der nicht mehr geöffnet werden kann. Lade die Dateien erneut herunter oder schließe diese Mitteilung.',
-      one:
-          '1 Download liegt in einem alten benutzerdefinierten Ordner, der nicht mehr geöffnet werden kann. Lade ihn erneut herunter oder schließe diese Mitteilung.',
+      other: '$count Downloads liegen in einem alten benutzerdefinierten Ordner, der nicht mehr geöffnet werden kann. Lade die Dateien erneut herunter oder schließe diese Mitteilung.',
+      one: '1 Download liegt in einem alten benutzerdefinierten Ordner, der nicht mehr geöffnet werden kann. Lade ihn erneut herunter oder schließe diese Mitteilung.',
     );
     return '$_temp0';
   }
@@ -2678,8 +2520,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get adminPodcasts => 'Podcasts';
 
   @override
-  String get adminPodcastsSubtitle =>
-      'Sendungen suchen, hinzufügen & verwalten';
+  String get adminPodcastsSubtitle => 'Sendungen suchen, hinzufügen & verwalten';
 
   @override
   String get adminScan => 'Scannen';
@@ -2728,8 +2569,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get adminRmabUrlTitle => 'ReadMeABook-URL';
 
   @override
-  String get adminRmabUrlHelp =>
-      'Füge deine URL mit Login-Token ein. Generiere eine in RMAB, Admin, Users.';
+  String get adminRmabUrlHelp => 'Füge deine URL mit Login-Token ein. Generiere eine in RMAB, Admin, Users.';
 
   @override
   String get adminRmabUrlHint => 'https://rmab.example.com/?token=...';
@@ -2747,34 +2587,28 @@ class AppLocalizationsDe extends AppLocalizations {
   String get adminRmabReload => 'Neu laden';
 
   @override
-  String get adminRmabLoadFailed =>
-      'ReadMeABook konnte nicht geladen werden. Prüfe deine URL.';
+  String get adminRmabLoadFailed => 'ReadMeABook konnte nicht geladen werden. Prüfe deine URL.';
 
   @override
   String get adminRmabConnected => 'Verbunden';
 
   @override
-  String get adminRmabAskAdmin =>
-      'Hol dir eine Login-URL von deinem Server-Admin';
+  String get adminRmabAskAdmin => 'Hol dir eine Login-URL von deinem Server-Admin';
 
   @override
-  String get adminRmabUrlHelpUser =>
-      'Hol dir eine Login-URL von deinem Server-Admin. Diese wird in RMAB > Admin > Users generiert.';
+  String get adminRmabUrlHelpUser => 'Hol dir eine Login-URL von deinem Server-Admin. Diese wird in RMAB > Admin > Users generiert.';
 
   @override
-  String get adminRmabSettingsInfo =>
-      'ReadMeABook ist ein selbst gehosteter Dienst zum Anfordern und Herunterladen von Hörbüchern. Es muss von deinem Server-Admin installiert und eingerichtet werden.';
+  String get adminRmabSettingsInfo => 'ReadMeABook ist ein selbst gehosteter Dienst zum Anfordern und Herunterladen von Hörbüchern. Es muss von deinem Server-Admin installiert und eingerichtet werden.';
 
   @override
   String get rmabConfigTitle => 'ReadMeABook verbinden';
 
   @override
-  String get rmabConfigExplainerAdmin =>
-      'ReadMeABook ist ein selbst gehosteter Service für das Anfordern von Hörbüchern. Erzeuge in RMAB ein API-Token unter Admin Dashboard > Einstellungen > API, dann füge diesen und die Server-URL unten ein. Absorb speichert oder lädt keine Inhalte herunter, sondern sendet ausschließlich Anfragen an deinen Server.';
+  String get rmabConfigExplainerAdmin => 'ReadMeABook ist ein selbst gehosteter Service für das Anfordern von Hörbüchern. Erzeuge in RMAB ein API-Token unter Admin Dashboard > Einstellungen > API, dann füge diesen und die Server-URL unten ein. Absorb speichert oder lädt keine Inhalte herunter, sondern sendet ausschließlich Anfragen an deinen Server.';
 
   @override
-  String get rmabConfigExplainerUser =>
-      'ReadMeABook ist ein selbst gehosteter Service für das Anfordern von Hörbüchern. Bitte deinen Server Administrator um die RMAB URL und ein API-Token. Absorb speichert oder lädt keine Inhalte herunter, sondern sendet ausschließlich Anfragen an deinen Server.';
+  String get rmabConfigExplainerUser => 'ReadMeABook ist ein selbst gehosteter Service für das Anfordern von Hörbüchern. Bitte deinen Server Administrator um die RMAB URL und ein API-Token. Absorb speichert oder lädt keine Inhalte herunter, sondern sendet ausschließlich Anfragen an deinen Server.';
 
   @override
   String get rmabConfigLearnMore => 'Mehr über ReadMeABook erfahren';
@@ -2798,12 +2632,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get rmabConfigLegacyUrlHint => 'https://rmab.example.com/?token=...';
 
   @override
-  String get rmabConfigLegacyUrlHelp =>
-      'Füge deine Auto-Login-URL ein, sodass dich \'In Browseransicht öffnen\' direkt anmeldet. Für einen regulären Login lasse das Feld einfach leer.';
+  String get rmabConfigLegacyUrlHelp => 'Füge deine Auto-Login-URL ein, sodass dich \'In Browseransicht öffnen\' direkt anmeldet. Für einen regulären Login lasse das Feld einfach leer.';
 
   @override
-  String get rmabConfigHeadersHelp =>
-      'Zusätzliche Header, die mit jeder ReadMeABook-Anfrage gesendet werden, für Reverse Proxies wie Cloudflare Access.';
+  String get rmabConfigHeadersHelp => 'Zusätzliche Header, die mit jeder ReadMeABook-Anfrage gesendet werden, für Reverse Proxies wie Cloudflare Access.';
 
   @override
   String get rmabConfigConnect => 'Verbinden';
@@ -2829,16 +2661,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get rmabConfigErrorUnauthorized => 'Token vom Server abgelehnt';
 
   @override
-  String get rmabConfigErrorForbidden =>
-      'Dieses Token ist für diese Aktion nicht erlaubt';
+  String get rmabConfigErrorForbidden => 'Dieses Token ist für diese Aktion nicht erlaubt';
 
   @override
-  String get rmabConfigErrorNetwork =>
-      'RMAB ist nicht erreichbar. Bitte überprüfe die URL.';
+  String get rmabConfigErrorNetwork => 'RMAB ist nicht erreichbar. Bitte überprüfe die URL.';
 
   @override
-  String get rmabConfigErrorGeneric =>
-      'Verbindung konnte nicht hergestellt werden';
+  String get rmabConfigErrorGeneric => 'Verbindung konnte nicht hergestellt werden';
 
   @override
   String get rmabConfigSavedSnackbar => 'ReadMeABook verbunden';
@@ -2873,8 +2702,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get rmabBookDetailExplainer =>
-      'Die Anfrage wird über deinen ReadMeABook-Server gesendet. Der Administrator wird diese überprüfen und bearbeiten. Unter \"Meine Anfragen\" auf der ReadMeABook Kachel kannst du den Status verfolgen.';
+  String get rmabBookDetailExplainer => 'Die Anfrage wird über deinen ReadMeABook-Server gesendet. Der Administrator wird diese überprüfen und bearbeiten. Unter \"Meine Anfragen\" auf der ReadMeABook Kachel kannst du den Status verfolgen.';
 
   @override
   String get rmabBookAlreadyAvailable => 'Bereits in deiner Bibliothek';
@@ -2898,23 +2726,19 @@ class AppLocalizationsDe extends AppLocalizations {
   String get rmabRequestErrorDuplicate => 'Du hast dies bereits angefragt';
 
   @override
-  String get rmabRequestErrorValidation =>
-      'Anfrage konnte nicht gesendet werden';
+  String get rmabRequestErrorValidation => 'Anfrage konnte nicht gesendet werden';
 
   @override
-  String get rmabRequestErrorUserNotFound =>
-      'Der Tokennutzer existiert nicht mehr. Bitte verbinde ReadMeABook erneut.';
+  String get rmabRequestErrorUserNotFound => 'Der Tokennutzer existiert nicht mehr. Bitte verbinde ReadMeABook erneut.';
 
   @override
-  String get rmabRequestErrorIgnored =>
-      'Dieses Buch ist auf deiner Ignorieren-Liste';
+  String get rmabRequestErrorIgnored => 'Dieses Buch ist auf deiner Ignorieren-Liste';
 
   @override
   String get rmabRequestErrorGeneric => 'Anfrage konnte nicht gesendet werden';
 
   @override
-  String get rmabRequestErrorTokenRejected =>
-      'Token wurde vom Server abgelegt. Bitte verbinde ReadMeABook erneut.';
+  String get rmabRequestErrorTokenRejected => 'Token wurde vom Server abgelegt. Bitte verbinde ReadMeABook erneut.';
 
   @override
   String get rmabMyRequestsTab => 'Meine Anfragen';
@@ -3020,16 +2844,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get removedFromContinueListening => 'Aus \"Weiterhören\" entfernt';
 
   @override
-  String get removeSeriesFromContinueSeries =>
-      'Aus \"Serie fortsetzen\" entfernen';
+  String get removeSeriesFromContinueSeries => 'Aus \"Serie fortsetzen\" entfernen';
 
   @override
-  String get removedSeriesFromContinueSeries =>
-      'Aus \"Serie fortsetzen\" entfernt';
+  String get removedSeriesFromContinueSeries => 'Aus \"Serie fortsetzen\" entfernt';
 
   @override
-  String get couldNotUpdate =>
-      'Konnte nicht aktualisieren werden, versuche es erneut';
+  String get couldNotUpdate => 'Konnte nicht aktualisieren werden, versuche es erneut';
 
   @override
   String get addToPlaylist => 'Zur Playlist hinzufügen';
@@ -3108,8 +2929,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get encodeTimeNote => 'Die Encodierung kann bis zu 30 Minuten dauern.';
 
   @override
-  String get encodeRescanNote =>
-      'Wenn du den Beobachter deaktiviert hast, musst du dieses Hörbuch später erneut scannen.';
+  String get encodeRescanNote => 'Wenn du den Beobachter deaktiviert hast, musst du dieses Hörbuch später erneut scannen.';
 
   @override
   String get aboutSection => 'Info';
@@ -3157,51 +2977,43 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get markAsFullyAbsorbedQuestion =>
-      'Als vollständig Absorbed markieren?';
+  String get markAsFullyAbsorbedQuestion => 'Als vollständig Absorbed markieren?';
 
   @override
-  String get markAsFullyAbsorbedContent =>
-      'Dadurch wird dein Fortschritt auf 100% gesetzt und die Wiedergabe gestoppt, falls dieses Buch gerade läuft.';
+  String get markAsFullyAbsorbedContent => 'Dadurch wird dein Fortschritt auf 100% gesetzt und die Wiedergabe gestoppt, falls dieses Buch gerade läuft.';
 
   @override
   String get markedAsFinishedNiceWork => 'Als beendet markiert - gut gemacht!';
 
   @override
-  String get failedToUpdateCheckConnection =>
-      'Aktualisieren fehlgeschlagen - prüfe deine Verbindung';
+  String get failedToUpdateCheckConnection => 'Aktualisieren fehlgeschlagen - prüfe deine Verbindung';
 
   @override
   String get markAsNotFinishedQuestion => 'Als nicht beendet markieren?';
 
   @override
-  String get markAsNotFinishedContent =>
-      'Dadurch wird der Beendet-Status entfernt, deine aktuelle Position bleibt aber erhalten.';
+  String get markAsNotFinishedContent => 'Dadurch wird der Beendet-Status entfernt, deine aktuelle Position bleibt aber erhalten.';
 
   @override
   String get unmark => 'Markierung entfernen';
 
   @override
-  String get markedAsNotFinishedBackAtIt =>
-      'Als nicht beendet markiert - weiter geht\'s!';
+  String get markedAsNotFinishedBackAtIt => 'Als nicht beendet markiert - weiter geht\'s!';
 
   @override
   String get resetProgressQuestion => 'Fortschritt zurücksetzen?';
 
   @override
-  String get resetProgressContent =>
-      'Dadurch wird der gesamte Fortschritt für dieses Buch gelöscht und es auf den Anfang zurückgesetzt. Das kann nicht rückgängig gemacht werden.';
+  String get resetProgressContent => 'Dadurch wird der gesamte Fortschritt für dieses Buch gelöscht und es auf den Anfang zurückgesetzt. Das kann nicht rückgängig gemacht werden.';
 
   @override
-  String get progressResetFreshStart =>
-      'Fortschritt zurückgesetzt - frischer Start!';
+  String get progressResetFreshStart => 'Fortschritt zurückgesetzt - frischer Start!';
 
   @override
   String get clearLocalMetadataQuestion => 'Lokale Metadaten löschen?';
 
   @override
-  String get clearLocalMetadataContent =>
-      'Dadurch werden die lokal gespeicherten Metadaten entfernt und auf das zurückgesetzt, was der Server hat.';
+  String get clearLocalMetadataContent => 'Dadurch werden die lokal gespeicherten Metadaten entfernt und auf das zurückgesetzt, was der Server hat.';
 
   @override
   String get localMetadataCleared => 'Lokale Metadaten gelöscht';
@@ -3230,8 +3042,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get noBookmarksYet => 'Noch keine Lesezeichen';
 
   @override
-  String get longPressBookmarkHint =>
-      'Lange auf den Lesezeichen-Button drücken zum schnellen Speichern';
+  String get longPressBookmarkHint => 'Lange auf den Lesezeichen-Button drücken zum schnellen Speichern';
 
   @override
   String get addBookmark => 'Lesezeichen hinzufügen';
@@ -3267,19 +3078,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get historyServerTab => 'Sitzungen';
 
   @override
-  String get historyNoServerSessions =>
-      'Noch keine Serversitzungen für dieses Element';
+  String get historyNoServerSessions => 'Noch keine Serversitzungen für dieses Element';
 
   @override
-  String get historyServerLoadFailed =>
-      'Serversitzungen konnten nicht geladen werden';
+  String get historyServerLoadFailed => 'Serversitzungen konnten nicht geladen werden';
 
   @override
   String get clearHistoryTooltip => 'Verlauf löschen';
 
   @override
-  String get tapEventToJump =>
-      'Tippe auf ein Ereignis, um zu dieser Position zu springen';
+  String get tapEventToJump => 'Tippe auf ein Ereignis, um zu dieser Position zu springen';
 
   @override
   String get noHistoryYet => 'Noch kein Verlauf';
@@ -3329,8 +3137,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get autoDownloadThisSeries => 'Diese Serie automatisch herunterladen?';
 
   @override
-  String get autoDownloadSeriesContent =>
-      'Lädt die nächsten Bücher beim Hören automatisch herunter.';
+  String get autoDownloadSeriesContent => 'Lädt die nächsten Bücher beim Hören automatisch herunter.';
 
   @override
   String get standalone => 'Eigenständig';
@@ -3368,12 +3175,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deselectAll => 'Alle abwählen';
 
   @override
-  String get autoDownloadThisPodcast =>
-      'Diesen Podcast automatisch herunterladen?';
+  String get autoDownloadThisPodcast => 'Diesen Podcast automatisch herunterladen?';
 
   @override
-  String get autoDownloadPodcastContent =>
-      'Lädt die nächsten Episoden beim Hören automatisch herunter.';
+  String get autoDownloadPodcastContent => 'Lädt die nächsten Episoden beim Hören automatisch herunter.';
 
   @override
   String get download => 'Herunterladen';
@@ -3403,8 +3208,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get authorOptionalLabel => 'Autor (optional)';
 
   @override
-  String get noResultsFound =>
-      'Keine Ergebnisse gefunden.\nPasse deine Suche oder den Anbieter an.';
+  String get noResultsFound => 'Keine Ergebnisse gefunden.\nPasse deine Suche oder den Anbieter an.';
 
   @override
   String get searchForMetadataAbove => 'Oben nach Metadaten suchen';
@@ -3416,8 +3220,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get metadataUpdated => 'Metadaten aktualisiert';
 
   @override
-  String get failedToUpdateMetadata =>
-      'Metadaten konnten nicht aktualisiert werden';
+  String get failedToUpdateMetadata => 'Metadaten konnten nicht aktualisiert werden';
 
   @override
   String get subtitleLabel => 'Untertitel';
@@ -3468,8 +3271,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get coverRemove => 'Cover entfernen';
 
   @override
-  String get coverRemoveConfirm =>
-      'Remove this book\'s cover? It will show the generated title card instead.';
+  String get coverRemoveConfirm => 'Remove this book\'s cover? It will show the generated title card instead.';
 
   @override
   String get coverRemoved => 'Cover entfernt';
@@ -3568,26 +3370,22 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deleteCollection => 'Sammlung löschen';
 
   @override
-  String get deleteCollectionContent =>
-      'Möchtest du diese Sammlung wirklich löschen?';
+  String get deleteCollectionContent => 'Möchtest du diese Sammlung wirklich löschen?';
 
   @override
   String get deleteCollectionFailed => 'Sammlung konnte nicht gelöscht werden';
 
   @override
-  String get deletePermissionRequired =>
-      'Löschberechtigung erforderlich. Bitte wende dich hierzu an den Administrator.';
+  String get deletePermissionRequired => 'Löschberechtigung erforderlich. Bitte wende dich hierzu an den Administrator.';
 
   @override
   String get deleteFilesCheckbox => 'Dateien auf dem Server ebenfalls löschen';
 
   @override
-  String get deleteFilesCheckedHint =>
-      'Die Dateien werden auf dem Server endgültig gelöscht.';
+  String get deleteFilesCheckedHint => 'Die Dateien werden auf dem Server endgültig gelöscht.';
 
   @override
-  String get deleteFilesUncheckedHint =>
-      'Die Dateien bleiben auf dem Server. Ein erneuter Scan kann sie wieder hinzufügen.';
+  String get deleteFilesUncheckedHint => 'Die Dateien bleiben auf dem Server. Ein erneuter Scan kann sie wieder hinzufügen.';
 
   @override
   String get deleteFromServerAction => 'Vom Server löschen';
@@ -3606,8 +3404,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get deleteFromServerFailed =>
-      'Konnte dies nicht löschen. Überprüfe die Server-Protokolle.';
+  String get deleteFromServerFailed => 'Konnte dies nicht löschen. Überprüfe die Server-Protokolle.';
 
   @override
   String get playlistNotFound => 'Playlist nicht gefunden';
@@ -3616,8 +3413,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deletePlaylist => 'Playlist löschen';
 
   @override
-  String get deletePlaylistContent =>
-      'Möchtest du diese Playlist wirklich löschen?';
+  String get deletePlaylistContent => 'Möchtest du diese Playlist wirklich löschen?';
 
   @override
   String get newPlaylist => 'Neue Playlist';
@@ -3670,8 +3466,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get welcomeAbsorbingTitle => 'Absorbing';
 
   @override
-  String get welcomeAbsorbingIntro =>
-      'Wir verwenden \"Absorb\" anstelle von \"abspielen\" und \"hören\".';
+  String get welcomeAbsorbingIntro => 'Wir verwenden \"Absorb\" anstelle von \"abspielen\" und \"hören\".';
 
   @override
   String get welcomeAbsorbingTabBullet => 'Absorbing-Tab - was du gerade hörst';
@@ -3686,15 +3481,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get welcomeGettingAroundTitle => 'Zurechtfinden';
 
   @override
-  String get welcomeGettingAroundBody =>
-      'Tippe auf ein Cover, um die Details zu öffnen. Weiterhören-Karten sind anders - tippe für sofortige Wiedergabe, lange drücken für Details.';
+  String get welcomeGettingAroundBody => 'Tippe auf ein Cover, um die Details zu öffnen. Weiterhören-Karten sind anders - tippe für sofortige Wiedergabe, lange drücken für Details.';
 
   @override
   String get welcomeMakeItYoursTitle => 'Mach es zu deinem';
 
   @override
-  String get welcomeMakeItYoursBody =>
-      'Stöbere in den Einstellungen und passe Absorb deinem Geschmack an. Der Bereich Tipps & versteckte Funktionen lohnt sich auf jeden Fall.';
+  String get welcomeMakeItYoursBody => 'Stöbere in den Einstellungen und passe Absorb deinem Geschmack an. Der Bereich Tipps & versteckte Funktionen lohnt sich auf jeden Fall.';
 
   @override
   String get getStarted => 'Los geht\'s';
@@ -3748,8 +3541,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get serverAdmin => 'Server-Admin';
 
   @override
-  String get serverAdminSubtitle =>
-      'Benutzer, Bibliotheken & Server-Einstellungen verwalten';
+  String get serverAdminSubtitle => 'Benutzer, Bibliotheken & Server-Einstellungen verwalten';
 
   @override
   String serverUpdateAvailable(String version) {
@@ -3790,12 +3582,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get coverPlayPause => 'Cover Play/Pause';
 
   @override
-  String get coverPlayPauseOnSubtitle =>
-      'An - tippe auf das Cover für Play/Pause';
+  String get coverPlayPauseOnSubtitle => 'An - tippe auf das Cover für Play/Pause';
 
   @override
-  String get coverPlayPauseOffSubtitle =>
-      'Aus - eigener Play/Pause-Button in den Steuerelementen';
+  String get coverPlayPauseOffSubtitle => 'Aus - eigener Play/Pause-Button in den Steuerelementen';
 
   @override
   String get cardBackground => 'Kartenhintergrund';
@@ -3807,8 +3597,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get cardBackgroundGradient => 'Farbverlauf';
 
   @override
-  String get queueModeMergedSubtitle =>
-      'Wiedergabe stoppt, manuelle Warteschlange oder Auto-Absorb des nächsten Elements';
+  String get queueModeMergedSubtitle => 'Wiedergabe stoppt, manuelle Warteschlange oder Auto-Absorb des nächsten Elements';
 
   @override
   String get queueModeSeriesLabel => 'Serie';
@@ -3820,15 +3609,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get queueModeInfoSeries => 'Serie';
 
   @override
-  String get queueModeInfoSeriesDesc =>
-      'Spielt automatisch das nächste Buch einer Serie oder die nächste Episode einer Podcast-Sendung ab.';
+  String get queueModeInfoSeriesDesc => 'Spielt automatisch das nächste Buch einer Serie oder die nächste Episode einer Podcast-Sendung ab.';
 
   @override
   String get resetButtonGridQuestion => 'Button-Raster zurücksetzen?';
 
   @override
-  String get resetButtonGridContent =>
-      'Dies stellt das Standard-Button-Layout, die Reihenfolge und die Schaltereinstellungen wieder her.';
+  String get resetButtonGridContent => 'Dies stellt das Standard-Button-Layout, die Reihenfolge und die Schaltereinstellungen wieder her.';
 
   @override
   String get reset => 'Zurücksetzen';
@@ -3846,16 +3633,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get chapterBarrierInfoTitle => 'Kapitelgrenze';
 
   @override
-  String get chapterBarrierInfoContent =>
-      'Beim Zurückspulen springt die Wiedergabe an den Anfang des aktuellen Kapitels, statt ins vorherige zu wechseln.\n\nTippe innerhalb von 2 Sekunden zweimal auf den Zurückspulen-Button, um die Grenze zu durchbrechen.';
+  String get chapterBarrierInfoContent => 'Beim Zurückspulen springt die Wiedergabe an den Anfang des aktuellen Kapitels, statt ins vorherige zu wechseln.\n\nTippe innerhalb von 2 Sekunden zweimal auf den Zurückspulen-Button, um die Grenze zu durchbrechen.';
 
   @override
-  String get chapterBarrierOnRewindOnSubtitle =>
-      'An - Zurückspulen springt zum Kapitelanfang';
+  String get chapterBarrierOnRewindOnSubtitle => 'An - Zurückspulen springt zum Kapitelanfang';
 
   @override
-  String get chapterBarrierOnRewindOffSubtitle =>
-      'Aus - Zurückspulen überschreitet Kapitelgrenzen';
+  String get chapterBarrierOnRewindOffSubtitle => 'Aus - Zurückspulen überschreitet Kapitelgrenzen';
 
   @override
   String autoRewindOnSubtitleFormat(String min, String max) {
@@ -3866,8 +3650,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get rewindOnSessionStart => 'Zurückspulen bei Sitzungsstart';
 
   @override
-  String get rewindOnSessionStartInfoContent =>
-      'Das normale Auto-Zurückspulen wird ausgelöst, wenn du innerhalb einer aktiven Sitzung aus einer Pause fortsetzt. Diese Einstellung fügt ein Zurückspulen beim Start einer komplett neuen Sitzung hinzu - zum Beispiel nach dem Schließen der App, gestoppter Wiedergabe oder beim frischen Öffnen der App.\n\nWenn aktiviert, springt die Wiedergabe zu Beginn jeder neuen Sitzung um den vollen maximalen Zurückspul-Wert zurück, damit du noch einmal hörst, wo du aufgehört hast.';
+  String get rewindOnSessionStartInfoContent => 'Das normale Auto-Zurückspulen wird ausgelöst, wenn du innerhalb einer aktiven Sitzung aus einer Pause fortsetzt. Diese Einstellung fügt ein Zurückspulen beim Start einer komplett neuen Sitzung hinzu - zum Beispiel nach dem Schließen der App, gestoppter Wiedergabe oder beim frischen Öffnen der App.\n\nWenn aktiviert, springt die Wiedergabe zu Beginn jeder neuen Sitzung um den vollen maximalen Zurückspul-Wert zurück, damit du noch einmal hörst, wo du aufgehört hast.';
 
   @override
   String rewindOnSessionStartOnSubtitle(String seconds) {
@@ -3921,8 +3704,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get chimeBeforeSleep => 'Glocke vor Sleep';
 
   @override
-  String get chimeBeforeSleepOnSubtitle =>
-      'Spielt eine sanfte Glocke, bevor der Timer endet';
+  String get chimeBeforeSleepOnSubtitle => 'Spielt eine sanfte Glocke, bevor der Timer endet';
 
   @override
   String get chimeBeforeSleepOffSubtitle => 'Keine Tonwarnung vor Sleep';
@@ -3941,11 +3723,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String autoSleepTimerEnabledSubtitle(
-    String start,
-    String end,
-    String duration,
-  ) {
+  String autoSleepTimerEnabledSubtitle(String start, String end, String duration) {
     return '$start - $end · $duration';
   }
 
@@ -3962,12 +3740,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get showExplicitBadge => 'Explicit-Abzeichen anzeigen';
 
   @override
-  String get showExplicitBadgeOnSubtitle =>
-      'Explicit-Inhalte zeigen ein \"E\"-Abzeichen';
+  String get showExplicitBadgeOnSubtitle => 'Explicit-Inhalte zeigen ein \"E\"-Abzeichen';
 
   @override
-  String get showExplicitBadgeOffSubtitle =>
-      'Aus - Explicit-Abzeichen ausgeblendet';
+  String get showExplicitBadgeOffSubtitle => 'Aus - Explicit-Abzeichen ausgeblendet';
 
   @override
   String get libraryFallback => 'Bibliothek';
@@ -3976,15 +3752,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get preReleaseUpdatesInfoTitle => 'Pre-Release-Updates';
 
   @override
-  String get preReleaseUpdatesInfoContent =>
-      'Wenn aktiviert, informiert dich der Update-Checker auch über Alpha- und Pre-Release-Builds von GitHub. Diese können instabiler sein, enthalten aber die neuesten Funktionen und Korrekturen.';
+  String get preReleaseUpdatesInfoContent => 'Wenn aktiviert, informiert dich der Update-Checker auch über Alpha- und Pre-Release-Builds von GitHub. Diese können instabiler sein, enthalten aber die neuesten Funktionen und Korrekturen.';
 
   @override
   String get includePreReleases => 'Pre-Releases einbeziehen';
 
   @override
-  String get includePreReleasesOnSubtitle =>
-      'An - sucht nach Alpha- & Pre-Release-Builds';
+  String get includePreReleasesOnSubtitle => 'An - sucht nach Alpha- & Pre-Release-Builds';
 
   @override
   String get includePreReleasesOffSubtitle => 'Aus - nur stabile Versionen';
@@ -4025,12 +3799,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get updateDownloading => 'Update wird heruntergeladen...';
 
   @override
-  String get updateInstallPermissionDenied =>
-      'Installationsberechtigung verweigert. Aktiviere für Absorb in den Systemeinstellungen \"Unbekannte Apps installieren\".';
+  String get updateInstallPermissionDenied => 'Installationsberechtigung verweigert. Aktiviere für Absorb in den Systemeinstellungen \"Unbekannte Apps installieren\".';
 
   @override
-  String get updateOpeningInBrowser =>
-      'Das In-App-Update ist fehlgeschlagen, Browser wird geöffnet';
+  String get updateOpeningInBrowser => 'Das In-App-Update ist fehlgeschlagen, Browser wird geöffnet';
 
   @override
   String get sendToEreader => 'An E-Reader senden';
@@ -4097,8 +3869,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get smtpSaved => 'E-Mail-Einstellungen gespeichert';
 
   @override
-  String get smtpSaveFailed =>
-      'Die E-Mail-Einstellungen konnten nicht gespeichert werden';
+  String get smtpSaveFailed => 'Die E-Mail-Einstellungen konnten nicht gespeichert werden';
 
   @override
   String get smtpTestSent => 'Test-E-Mail gesendet';
@@ -4110,8 +3881,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get ereaderDevicesTitle => 'E-Reader-Geräte';
 
   @override
-  String get ereaderDevicesEmpty =>
-      'Noch keine Geräte. Füge unten eines hinzu.';
+  String get ereaderDevicesEmpty => 'Noch keine Geräte. Füge unten eines hinzu.';
 
   @override
   String get addEreaderDevice => 'Gerät hinzufügen';
@@ -4152,8 +3922,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get ereaderDevicesSaved => 'Geräte gespeichert';
 
   @override
-  String get ereaderDevicesSaveFailed =>
-      'Geräte konnten nicht gespeichert werden';
+  String get ereaderDevicesSaveFailed => 'Geräte konnten nicht gespeichert werden';
 
   @override
   String libraryCountOne(int count) {
@@ -4184,8 +3953,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get backupDetailsSeparator => ' · ';
 
   @override
-  String get bookmarksSortedByPositionReversed =>
-      'Nach Position sortiert (umgekehrt)';
+  String get bookmarksSortedByPositionReversed => 'Nach Position sortiert (umgekehrt)';
 
   @override
   String bookmarksJumpShortContent(String title, String position) {
@@ -4259,8 +4027,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get resetMayNotHaveSynced =>
-      'Zurücksetzen wurde möglicherweise nicht synchronisiert - prüfe deinen Server';
+  String get resetMayNotHaveSynced => 'Zurücksetzen wurde möglicherweise nicht synchronisiert - prüfe deinen Server';
 
   @override
   String failedToDownloadEbook(int code) {
@@ -4268,8 +4035,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get serverReturnedErrorPage =>
-      'Der Server hat eine Fehlerseite statt der E-Book-Datei zurückgegeben';
+  String get serverReturnedErrorPage => 'Der Server hat eine Fehlerseite statt der E-Book-Datei zurückgegeben';
 
   @override
   String ebookSaved(String filename) {
@@ -4470,8 +4236,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get adminUsersEnterPassword => 'Passwort eingeben';
 
   @override
-  String get adminUsersLeaveBlankToKeep =>
-      'Leer lassen, um aktuelles zu behalten';
+  String get adminUsersLeaveBlankToKeep => 'Leer lassen, um aktuelles zu behalten';
 
   @override
   String get adminUsersAccountType => 'Kontotyp';
@@ -4492,8 +4257,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get adminUsersAccountActive => 'Konto aktiv';
 
   @override
-  String get adminUsersAccountActiveSub =>
-      'Deaktivierte Konten können sich nicht anmelden';
+  String get adminUsersAccountActiveSub => 'Deaktivierte Konten können sich nicht anmelden';
 
   @override
   String get adminUsersLocked => 'Gesperrt';
@@ -4511,8 +4275,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get adminUsersPermUpdate => 'Aktualisieren';
 
   @override
-  String get adminUsersPermUpdateSub =>
-      'Metadaten und Bibliothekselemente bearbeiten';
+  String get adminUsersPermUpdateSub => 'Metadaten und Bibliothekselemente bearbeiten';
 
   @override
   String get adminUsersPermDelete => 'Löschen';
@@ -4551,8 +4314,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get adminUsersFailedCreate => 'Benutzer konnte nicht erstellt werden';
 
   @override
-  String get adminUsersFailedUpdate =>
-      'Benutzer konnte nicht aktualisiert werden';
+  String get adminUsersFailedUpdate => 'Benutzer konnte nicht aktualisiert werden';
 
   @override
   String get adminUsersThisUser => 'diesen Benutzer';
@@ -4641,12 +4403,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get adminPodcastsCheckNewEpisodesTitle => 'Auf neue Episoden prüfen';
 
   @override
-  String get adminPodcastsCheckNewEpisodesContent =>
-      'Dies prüft die RSS-Feeds aller Podcasts und lädt alle gefundenen neuen Episoden herunter (sofern Auto-Download aktiviert ist).';
+  String get adminPodcastsCheckNewEpisodesContent => 'Dies prüft die RSS-Feeds aller Podcasts und lädt alle gefundenen neuen Episoden herunter (sofern Auto-Download aktiviert ist).';
 
   @override
-  String get adminPodcastsCheckNewEpisodesSubtitle =>
-      'RSS-Feed durchsuchen und neue Episoden herunterladen';
+  String get adminPodcastsCheckNewEpisodesSubtitle => 'RSS-Feed durchsuchen und neue Episoden herunterladen';
 
   @override
   String get adminPodcastsCheck => 'Prüfen';
@@ -4658,8 +4418,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get adminPodcastsCheckingForNewDots => 'Suche nach neuen Episoden...';
 
   @override
-  String get adminPodcastsFailedCheckEpisodes =>
-      'Episoden konnten nicht geprüft werden';
+  String get adminPodcastsFailedCheckEpisodes => 'Episoden konnten nicht geprüft werden';
 
   @override
   String get adminPodcastsCheckFeedsTooltip => 'Feeds auf neue Episoden prüfen';
@@ -4668,8 +4427,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get adminPodcastsNoPodcastsYet => 'Noch keine Podcasts';
 
   @override
-  String get adminPodcastsTapPlusHint =>
-      'Tippe auf +, um Sendungen zu suchen und hinzuzufügen';
+  String get adminPodcastsTapPlusHint => 'Tippe auf +, um Sendungen zu suchen und hinzuzufügen';
 
   @override
   String adminPodcastsEpisodesCount(int count) {
@@ -4825,8 +4583,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get adminPodcastsFailedRemoveShow =>
-      'Sendung konnte nicht entfernt werden';
+  String get adminPodcastsFailedRemoveShow => 'Sendung konnte nicht entfernt werden';
 
   @override
   String get adminPodcastsRemoveShowTooltip => 'Sendung entfernen';
@@ -4884,8 +4641,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get adminPodcastsBrowseFeedToDownload =>
-      'Feed durchsuchen, um herunterzuladen';
+  String get adminPodcastsBrowseFeedToDownload => 'Feed durchsuchen, um herunterzuladen';
 
   @override
   String get adminPodcastsDownloadingDots => 'Wird heruntergeladen...';
@@ -4925,8 +4681,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get adminPodcastsFailedToCheckNew =>
-      'Suche nach neuen Episoden fehlgeschlagen';
+  String get adminPodcastsFailedToCheckNew => 'Suche nach neuen Episoden fehlgeschlagen';
 
   @override
   String get adminPodcastsCheckAndDownload => 'Prüfen & Herunterladen';
@@ -4935,38 +4690,31 @@ class AppLocalizationsDe extends AppLocalizations {
   String get adminPodcastsMatchPodcast => 'Podcast zuordnen';
 
   @override
-  String get adminPodcastsMatchPodcastSubtitle =>
-      'iTunes durchsuchen, um Cover und Metadaten zu aktualisieren';
+  String get adminPodcastsMatchPodcastSubtitle => 'iTunes durchsuchen, um Cover und Metadaten zu aktualisieren';
 
   @override
-  String get adminPodcastsAutoDownloadNewEpisodes =>
-      'Neue Episoden automatisch herunterladen';
+  String get adminPodcastsAutoDownloadNewEpisodes => 'Neue Episoden automatisch herunterladen';
 
   @override
-  String get adminPodcastsAutoDownloadOnSubtitle =>
-      'Server lädt neue Episoden automatisch herunter';
+  String get adminPodcastsAutoDownloadOnSubtitle => 'Server lädt neue Episoden automatisch herunter';
 
   @override
-  String get adminPodcastsAutoDownloadOffSubtitle =>
-      'Neue Episoden werden nicht automatisch heruntergeladen';
+  String get adminPodcastsAutoDownloadOffSubtitle => 'Neue Episoden werden nicht automatisch heruntergeladen';
 
   @override
-  String get adminPodcastsFailedAutoDownloadUpdate =>
-      'Auto-Download-Einstellung konnte nicht aktualisiert werden';
+  String get adminPodcastsFailedAutoDownloadUpdate => 'Auto-Download-Einstellung konnte nicht aktualisiert werden';
 
   @override
   String get adminPodcastsMaxEpisodesToKeep => 'Anzahl zu behaltender Episoden';
 
   @override
-  String get adminPodcastsMaxEpisodesToKeepHelp =>
-      '0 behält alle Episoden. Nachdem eine neue Episode heruntergeladen wurde, wird die älteste Episode entfernt so fern das Limit erreicht wurde.';
+  String get adminPodcastsMaxEpisodesToKeepHelp => '0 behält alle Episoden. Nachdem eine neue Episode heruntergeladen wurde, wird die älteste Episode entfernt so fern das Limit erreicht wurde.';
 
   @override
   String get adminPodcastsNoEpisodeLimit => 'Kein Limit';
 
   @override
-  String get adminPodcastsEpisodeLimitInvalid =>
-      '0 oder eine ganze Zahl eingeben';
+  String get adminPodcastsEpisodeLimitInvalid => '0 oder eine ganze Zahl eingeben';
 
   @override
   String get adminPodcastsCheckSchedule => 'Prüfplan';
@@ -5042,12 +4790,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get adminPodcastsNoResults => 'Keine Ergebnisse';
 
   @override
-  String get adminPodcastsPodcastMatched =>
-      'Podcast zugeordnet und aktualisiert';
+  String get adminPodcastsPodcastMatched => 'Podcast zugeordnet und aktualisiert';
 
   @override
-  String get adminPodcastsFailedMatch =>
-      'Podcast konnte nicht zugeordnet werden';
+  String get adminPodcastsFailedMatch => 'Podcast konnte nicht zugeordnet werden';
 
   @override
   String get adminPodcastsSelectAll => 'Alles auswählen';
@@ -5065,8 +4811,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get adminPodcastsEditInfo => 'Info bearbeiten';
 
   @override
-  String get adminPodcastsEditInfoSubtitle =>
-      'Titel, Beschreibung, Cover und mehr ändern';
+  String get adminPodcastsEditInfoSubtitle => 'Titel, Beschreibung, Cover und mehr ändern';
 
   @override
   String get adminPodcastsEditTitle => 'Podcast bearbeiten';
@@ -5078,8 +4823,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get adminPodcastsExplicit => 'Explizit';
 
   @override
-  String get adminPodcastsExplicitSubtitle =>
-      'Diesen Podcast als explizit markieren';
+  String get adminPodcastsExplicitSubtitle => 'Diesen Podcast als explizit markieren';
 
   @override
   String get episodeListEpisodeFallback => 'Episode';
@@ -5110,8 +4854,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get episodeListUnsubscribeFromNewEpisodes =>
-      'Neue Episoden abbestellen';
+  String get episodeListUnsubscribeFromNewEpisodes => 'Neue Episoden abbestellen';
 
   @override
   String get episodeListSubscribeToNewEpisodes => 'Neue Episoden abonnieren';
@@ -5120,8 +4863,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get episodeListSubscribeTitle => 'Diesen Podcast abonnieren?';
 
   @override
-  String get episodeListSubscribeContent =>
-      'Neue Episoden werden automatisch heruntergeladen und zu deiner Absorbing-Warteschlange hinzugefügt, sobald sie auf dem Server erscheinen.';
+  String get episodeListSubscribeContent => 'Neue Episoden werden automatisch heruntergeladen und zu deiner Absorbing-Warteschlange hinzugefügt, sobald sie auf dem Server erscheinen.';
 
   @override
   String get episodeListSubscribe => 'Abonnieren';
@@ -5136,12 +4878,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get episodeListShowSettings => 'Serien Einstellungen';
 
   @override
-  String get episodeListPlaysNewerToOlder =>
-      'Spielt von neueren zu älteren Episoden';
+  String get episodeListPlaysNewerToOlder => 'Spielt von neueren zu älteren Episoden';
 
   @override
-  String get episodeListPlaysOlderToNewer =>
-      'Spielt von älteren zu neueren Episoden';
+  String get episodeListPlaysOlderToNewer => 'Spielt von älteren zu neueren Episoden';
 
   @override
   String episodeListEpisodeCount(int count) {
@@ -5199,8 +4939,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get episodeListSortFileName => 'Dateiname';
 
   @override
-  String get episodeListSortReverseHint =>
-      'Erneut tippen, um Reihenfolge umzukehren';
+  String get episodeListSortReverseHint => 'Erneut tippen, um Reihenfolge umzukehren';
 
   @override
   String episodeListAddedToAbsorbing(String title) {
@@ -5217,12 +4956,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get episodeDetailMarkedFinishedNice => 'Als beendet markiert - super!';
 
   @override
-  String get episodeDetailMarkAbsorbedContent =>
-      'Dies setzt deinen Fortschritt für diese Episode auf 100 %.';
+  String get episodeDetailMarkAbsorbedContent => 'Dies setzt deinen Fortschritt für diese Episode auf 100 %.';
 
   @override
-  String get episodeDetailResetProgressContent =>
-      'Dies löscht den gesamten Fortschritt für diese Episode und setzt sie auf den Anfang zurück. Das kann nicht rückgängig gemacht werden.';
+  String get episodeDetailResetProgressContent => 'Dies löscht den gesamten Fortschritt für diese Episode und setzt sie auf den Anfang zurück. Das kann nicht rückgängig gemacht werden.';
 
   @override
   String get episodeDetailToday => 'Heute';
@@ -5267,8 +5004,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get editMetadataUpdatedFromMatch =>
-      'Metadaten aus Zuordnung aktualisiert';
+  String get editMetadataUpdatedFromMatch => 'Metadaten aus Zuordnung aktualisiert';
 
   @override
   String editMetadataConfirmMatch(String title) {
@@ -5284,22 +5020,18 @@ class AppLocalizationsDe extends AppLocalizations {
   String get seriesBooksFindMissingTitle => 'Fehlende Bücher finden';
 
   @override
-  String get seriesBooksFindMissingContent =>
-      'Dies durchsucht Audible nach Büchern dieser Serie, die in deiner Bibliothek fehlen könnten.\n\nBücher werden zuerst über die ASIN abgeglichen (sofern dein Server ASINs für seine Bücher hat) und greifen dann auf den Titelabgleich zurück. Die Ergebnisse sind möglicherweise nicht ganz genau.';
+  String get seriesBooksFindMissingContent => 'Dies durchsucht Audible nach Büchern dieser Serie, die in deiner Bibliothek fehlen könnten.\n\nBücher werden zuerst über die ASIN abgeglichen (sofern dein Server ASINs für seine Bücher hat) und greifen dann auf den Titelabgleich zurück. Die Ergebnisse sind möglicherweise nicht ganz genau.';
 
   @override
-  String get seriesBooksCouldNotFindOnAudible =>
-      'Diese Serie konnte auf Audible nicht gefunden werden';
+  String get seriesBooksCouldNotFindOnAudible => 'Diese Serie konnte auf Audible nicht gefunden werden';
 
   @override
   String seriesBooksMarkAllNotFinishedContent(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other:
-          'Damit wird der Beendet-Status für alle $count Bücher dieser Serie zurückgesetzt.',
-      one:
-          'Damit wird der Beendet-Status für 1 Buch dieser Serie zurückgesetzt.',
+      other: 'Damit wird der Beendet-Status für alle $count Bücher dieser Serie zurückgesetzt.',
+      one: 'Damit wird der Beendet-Status für 1 Buch dieser Serie zurückgesetzt.',
     );
     return '$_temp0';
   }
@@ -5309,8 +5041,7 @@ class AppLocalizationsDe extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other:
-          'Damit werden alle $count Bücher dieser Serie als beendet markiert.',
+      other: 'Damit werden alle $count Bücher dieser Serie als beendet markiert.',
       one: 'Damit wird 1 Buch dieser Serie als beendet markiert.',
     );
     return '$_temp0';
@@ -5428,12 +5159,10 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get statsScreenCouldNotLoadItem =>
-      'Element konnte nicht geladen werden';
+  String get statsScreenCouldNotLoadItem => 'Element konnte nicht geladen werden';
 
   @override
-  String get statsScreenCouldNotFindEpisode =>
-      'Episode konnte nicht gefunden werden';
+  String get statsScreenCouldNotFindEpisode => 'Episode konnte nicht gefunden werden';
 
   @override
   String statsScreenByAuthor(String author) {
@@ -5453,8 +5182,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get sessionEndPosition => 'Endposition';
 
   @override
-  String get sessionEndPositionHint =>
-      'Dies zu ändern kann auch deinen aktuellen Fortschritt aktualisieren.';
+  String get sessionEndPositionHint => 'Dies zu ändern kann auch deinen aktuellen Fortschritt aktualisieren.';
 
   @override
   String get statsViewSessions => 'Sitzungen anzeigen';
@@ -5465,26 +5193,22 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get statsNoSessionsForDate =>
-      'Keine Hörsitzungen für diesen Tag gefunden';
+  String get statsNoSessionsForDate => 'Keine Hörsitzungen für diesen Tag gefunden';
 
   @override
   String get statsSearchSessions => 'Sitzungen durchsuchen';
 
   @override
-  String get statsNoSessionSearchResults =>
-      'Keine Sitzungen entsprechen deiner Suche';
+  String get statsNoSessionSearchResults => 'Keine Sitzungen entsprechen deiner Suche';
 
   @override
-  String get statsSessionsLoadFailed =>
-      'Sitzungen für diesen Tag konnten nicht geladen werden';
+  String get statsSessionsLoadFailed => 'Sitzungen für diesen Tag konnten nicht geladen werden';
 
   @override
   String get sessionDeleteConfirmTitle => 'Sitzung löschen?';
 
   @override
-  String get sessionDeleteConfirmBody =>
-      'Dies entfernt die Sitzung und senkt die Hörstatistik um deren Zeit. Es kann nicht rückgängig gemacht werden.';
+  String get sessionDeleteConfirmBody => 'Dies entfernt die Sitzung und senkt die Hörstatistik um deren Zeit. Es kann nicht rückgängig gemacht werden.';
 
   @override
   String get sessionSaved => 'Sitzung aktualisiert';
@@ -5553,14 +5277,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get statsScreenPmLabel => 'PM';
 
   @override
-  String statsScreenDateAtTime(
-    String month,
-    int day,
-    int year,
-    int hour,
-    String minute,
-    String ampm,
-  ) {
+  String statsScreenDateAtTime(String month, int day, int year, int hour, String minute, String ampm) {
     return '$day. $month $year um $hour:$minute $ampm';
   }
 
@@ -5618,8 +5335,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get upcomingReleasesRescan => 'Erneut scannen';
 
   @override
-  String get upcomingReleasesRescanReleaseDate =>
-      'Veröffentlichungstermin erneut scannen';
+  String get upcomingReleasesRescanReleaseDate => 'Veröffentlichungstermin erneut scannen';
 
   @override
   String get upcomingReleasesRescanning => 'Wird erneut gescannt...';
@@ -5630,8 +5346,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get upcomingReleasesNoReleaseDateFound =>
-      'Kein Veröffentlichungstermin gefunden';
+  String get upcomingReleasesNoReleaseDateFound => 'Kein Veröffentlichungstermin gefunden';
 
   @override
   String get upcomingReleasesRescanFailed => 'Erneuter Scan fehlgeschlagen';
@@ -5675,8 +5390,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get upcomingReleasesNoneFound =>
-      'Keine kommenden oder kürzlichen Veröffentlichungen gefunden';
+  String get upcomingReleasesNoneFound => 'Keine kommenden oder kürzlichen Veröffentlichungen gefunden';
 
   @override
   String upcomingReleasesAcrossSeries(String summary, int count) {
@@ -5711,12 +5425,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get upcomingReleasesScanSettingsTitle => 'Scan Einstellungen';
 
   @override
-  String get upcomingReleasesFinishedAfterTitle =>
-      'Consider a series finished after';
+  String get upcomingReleasesFinishedAfterTitle => 'Consider a series finished after';
 
   @override
-  String get upcomingReleasesFinishedAfterDesc =>
-      'Series whose last book is older than this are skipped during scans and only re-checked every month or two.';
+  String get upcomingReleasesFinishedAfterDesc => 'Series whose last book is older than this are skipped during scans and only re-checked every month or two.';
 
   @override
   String upcomingReleasesFinishedAfterYears(int count) {
@@ -5762,8 +5474,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get upcomingReleasesSkippedUnmatched =>
-      'Couldn\'t match this series on Audible';
+  String get upcomingReleasesSkippedUnmatched => 'Couldn\'t match this series on Audible';
 
   @override
   String get upcomingReleasesSkippedScanNow => 'Jetzt scannen';
@@ -5785,8 +5496,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get upcomingReleasesSkippedOtherLibrary =>
-      'Diese Liste kam aus einer anderen Bibliothek. Neu scannen zum Aktualisieren.';
+  String get upcomingReleasesSkippedOtherLibrary => 'Diese Liste kam aus einer anderen Bibliothek. Neu scannen zum Aktualisieren.';
 
   @override
   String get upcomingReleasesChipUpcoming => 'Bevorstehend';
@@ -5810,23 +5520,19 @@ class AppLocalizationsDe extends AppLocalizations {
   String get upcomingReleasesScanSeries => 'Serie scannen';
 
   @override
-  String get upcomingReleasesScanUpcomingOption =>
-      'Bevorstehende Veröffentlichungen';
+  String get upcomingReleasesScanUpcomingOption => 'Bevorstehende Veröffentlichungen';
 
   @override
-  String get upcomingReleasesScanUpcomingOptionDesc =>
-      'Schneller Scan nach neuen und bevorstehenden Büchern';
+  String get upcomingReleasesScanUpcomingOptionDesc => 'Schneller Scan nach neuen und bevorstehenden Büchern';
 
   @override
   String get upcomingReleasesScanDeepOption => 'Tiefer Scan';
 
   @override
-  String get upcomingReleasesScanDeepOptionDesc =>
-      'Also finds missing books in every series - takes longer';
+  String get upcomingReleasesScanDeepOptionDesc => 'Also finds missing books in every series - takes longer';
 
   @override
-  String get upcomingReleasesFirstScanNote =>
-      'The first scan checks every series on Audible and can take a few minutes. Later scans get much quicker once your series are sorted.';
+  String get upcomingReleasesFirstScanNote => 'The first scan checks every series on Audible and can take a few minutes. Later scans get much quicker once your series are sorted.';
 
   @override
   String get upcomingReleasesLastScanReport => 'Letzter Scan-Report';
@@ -5857,11 +5563,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String upcomingReleasesReportFoundDeep(
-    int upcoming,
-    int recent,
-    int missing,
-  ) {
+  String upcomingReleasesReportFoundDeep(int upcoming, int recent, int missing) {
     return 'Found $upcoming upcoming, $recent recent, $missing missing';
   }
 
@@ -5883,8 +5585,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get upcomingReleasesSetSeriesAsin => 'Serien ASIN setzen';
 
   @override
-  String get upcomingReleasesSetAsinInstructions =>
-      'Find the series on audible.com and copy the page link - the ASIN is the 10-character code starting with B0 (like B08S2YN3YS). Pasting the whole link works too.';
+  String get upcomingReleasesSetAsinInstructions => 'Find the series on audible.com and copy the page link - the ASIN is the 10-character code starting with B0 (like B08S2YN3YS). Pasting the whole link works too.';
 
   @override
   String get upcomingReleasesSetAsinHint => 'B0… or audible.com link';
@@ -5913,20 +5614,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get upcomingReleasesRemoveThisScan => 'Remove from this scan';
 
   @override
-  String get upcomingReleasesRemoveThisScanDesc =>
-      'Can come back on a future scan';
+  String get upcomingReleasesRemoveThisScanDesc => 'Can come back on a future scan';
 
   @override
-  String get upcomingReleasesRemoveForever =>
-      'Remove from this and future scans';
+  String get upcomingReleasesRemoveForever => 'Remove from this and future scans';
 
   @override
-  String get upcomingReleasesRemoveForeverDesc =>
-      'Goes to the removed list, restore any time';
+  String get upcomingReleasesRemoveForeverDesc => 'Goes to the removed list, restore any time';
 
   @override
-  String get upcomingReleasesRemovedForeverToast =>
-      'Removed - won\'t show on future scans';
+  String get upcomingReleasesRemovedForeverToast => 'Removed - won\'t show on future scans';
 
   @override
   String get upcomingReleasesRemovedBooksTitle => 'Removed books';
@@ -5952,8 +5649,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get upcomingReleasesRestoredToast => 'Wiederhergestellt';
 
   @override
-  String get upcomingReleasesRestoredNextScan =>
-      'Wiederhergestellt - wird nach dem nächsten Scan angezeigt';
+  String get upcomingReleasesRestoredNextScan => 'Wiederhergestellt - wird nach dem nächsten Scan angezeigt';
 
   @override
   String upcomingReleasesSelectedCount(int count) {
@@ -6084,8 +5780,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get audibleSeriesNoBooksFound => 'Keine Bücher auf Audible gefunden';
 
   @override
-  String get audibleSeriesFailedToLoad =>
-      'Serie konnte nicht von Audible geladen werden';
+  String get audibleSeriesFailedToLoad => 'Serie konnte nicht von Audible geladen werden';
 
   @override
   String audibleSeriesSummary(int total, int missing) {
@@ -6093,11 +5788,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String audibleSeriesSummaryWithUpcoming(
-    int total,
-    int missing,
-    int upcoming,
-  ) {
+  String audibleSeriesSummaryWithUpcoming(int total, int missing, int upcoming) {
     return '$total auf Audible · $missing fehlen · $upcoming kommend';
   }
 
@@ -6123,8 +5814,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get audibleSeriesCompleteSeries => 'Du hast die komplette Serie!';
 
   @override
-  String get audibleSeriesNoUpcoming =>
-      'Keine kommenden Veröffentlichungen gefunden';
+  String get audibleSeriesNoUpcoming => 'Keine kommenden Veröffentlichungen gefunden';
 
   @override
   String get audibleSeriesUpcomingBadge => 'KOMMEND';
@@ -6142,24 +5832,19 @@ class AppLocalizationsDe extends AppLocalizations {
   String get audibleSeriesAddToCalendar => 'Zum Kalender hinzufügen';
 
   @override
-  String get audibleSeriesAddToUpcoming =>
-      'Zu kommenden Veröffentlichungen hinzufügen';
+  String get audibleSeriesAddToUpcoming => 'Zu kommenden Veröffentlichungen hinzufügen';
 
   @override
-  String get audibleSeriesAddedToUpcoming =>
-      'Zu kommenden Veröffentlichungen hinzugefügt';
+  String get audibleSeriesAddedToUpcoming => 'Zu kommenden Veröffentlichungen hinzugefügt';
 
   @override
-  String get audibleSeriesAlreadyInUpcoming =>
-      'Bereits auf der kommenden Seite';
+  String get audibleSeriesAlreadyInUpcoming => 'Bereits auf der kommenden Seite';
 
   @override
-  String get audibleSeriesCouldNotOpenAudible =>
-      'Audible konnte nicht geöffnet werden';
+  String get audibleSeriesCouldNotOpenAudible => 'Audible konnte nicht geöffnet werden';
 
   @override
-  String get audibleSeriesCouldNotOpenCalendar =>
-      'Kalender konnte nicht geöffnet werden';
+  String get audibleSeriesCouldNotOpenCalendar => 'Kalender konnte nicht geöffnet werden';
 
   @override
   String audibleSeriesCalendarDescription(String seriesName) {
@@ -6197,8 +5882,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get metadataLookupOverrideLocalDisplay =>
-      'Lokale Anzeige überschreiben';
+  String get metadataLookupOverrideLocalDisplay => 'Lokale Anzeige überschreiben';
 
   @override
   String get equalizerPresetFlat => 'Flach';
@@ -6253,12 +5937,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get librarySortFilterUpcomingReleases => 'Serien Scan';
 
   @override
-  String get librarySortFilterMatchAllAuthorsSubtitle =>
-      'Fetch a photo and bio for every author from the metadata provider';
+  String get librarySortFilterMatchAllAuthorsSubtitle => 'Fetch a photo and bio for every author from the metadata provider';
 
   @override
-  String get librarySortFilterUpcomingReleasesSubtitle =>
-      'Audible nach neuen Veröffentlichungen in deinen Serien durchsuchen';
+  String get librarySortFilterUpcomingReleasesSubtitle => 'Audible nach neuen Veröffentlichungen in deinen Serien durchsuchen';
 
   @override
   String sleepTimerSheetChaptersLeft(int count) {
@@ -6369,8 +6051,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get sleepTimerSheetSpecificAlreadyPassed =>
-      'Dieser Zeitpunkt ist bereits vorbei';
+  String get sleepTimerSheetSpecificAlreadyPassed => 'Dieser Zeitpunkt ist bereits vorbei';
 
   @override
   String get sleepTimerSheetSpecificStartButton => 'Timer starten';
@@ -6456,8 +6137,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get homeCustomizeAddGenreTitle => 'Genre-Bereich hinzufügen';
 
   @override
-  String get homeCustomizeAddGenreSubtitle =>
-      'Wähle ein Genre für deinen Startbildschirm';
+  String get homeCustomizeAddGenreSubtitle => 'Wähle ein Genre für deinen Startbildschirm';
 
   @override
   String get homeSectionDoneBadge => 'Fertig';
@@ -6466,200 +6146,169 @@ class AppLocalizationsDe extends AppLocalizations {
   String get tipsSheetQuickBookmarksTitle => 'Schnelle Lesezeichen';
 
   @override
-  String get tipsSheetQuickBookmarksDesc =>
-      'Halte den Lesezeichen-Button auf einer Karte gedrückt, um sofort ein Lesezeichen an der aktuellen Position zu setzen, ohne das Lesezeichen-Menü zu öffnen.';
+  String get tipsSheetQuickBookmarksDesc => 'Halte den Lesezeichen-Button auf einer Karte gedrückt, um sofort ein Lesezeichen an der aktuellen Position zu setzen, ohne das Lesezeichen-Menü zu öffnen.';
 
   @override
   String get tipsSheetCoverPlayPauseTitle => 'Cover zum Pausieren';
 
   @override
-  String get tipsSheetCoverPlayPauseDesc =>
-      'Tippe auf das Cover einer Karte, um abzuspielen oder zu pausieren. Schalte das in den Einstellungen unter Absorbing-Karten um. Ein dezentes Pause-Symbol zeigt sich beim Abspielen, damit du weißt, dass es antippbar ist.';
+  String get tipsSheetCoverPlayPauseDesc => 'Tippe auf das Cover einer Karte, um abzuspielen oder zu pausieren. Schalte das in den Einstellungen unter Absorbing-Karten um. Ein dezentes Pause-Symbol zeigt sich beim Abspielen, damit du weißt, dass es antippbar ist.';
 
   @override
   String get tipsSheetFullScreenPlayerTitle => 'Vollbild-Player';
 
   @override
-  String get tipsSheetFullScreenPlayerDesc =>
-      'Wische auf einer Absorbing-Karte nach oben, um den Vollbild-Player zu öffnen. Wische nach unten, um ihn zu schließen.';
+  String get tipsSheetFullScreenPlayerDesc => 'Wische auf einer Absorbing-Karte nach oben, um den Vollbild-Player zu öffnen. Wische nach unten, um ihn zu schließen.';
 
   @override
-  String get tipsSheetQuickAddAbsorbingTitle =>
-      'Schnell zu Absorbing hinzufügen';
+  String get tipsSheetQuickAddAbsorbingTitle => 'Schnell zu Absorbing hinzufügen';
 
   @override
-  String get tipsSheetQuickAddAbsorbingDesc =>
-      'Wische in einem Listen-Sheet (Serie, Autor, Suchergebnisse) nach rechts auf einem Buch, um es sofort zur Absorbing-Warteschlange hinzuzufügen.';
+  String get tipsSheetQuickAddAbsorbingDesc => 'Wische in einem Listen-Sheet (Serie, Autor, Suchergebnisse) nach rechts auf einem Buch, um es sofort zur Absorbing-Warteschlange hinzuzufügen.';
 
   @override
   String get tipsSheetShakeExtendSleepTitle => 'Schütteln verlängert Sleep';
 
   @override
-  String get tipsSheetShakeExtendSleepDesc =>
-      'Wenn ein Sleep-Timer läuft und du dein Handy schüttelst, werden zusätzliche Minuten draufgepackt. Stelle die Menge in den Einstellungen unter Sleep-Timer ein.';
+  String get tipsSheetShakeExtendSleepDesc => 'Wenn ein Sleep-Timer läuft und du dein Handy schüttelst, werden zusätzliche Minuten draufgepackt. Stelle die Menge in den Einstellungen unter Sleep-Timer ein.';
 
   @override
   String get tipsSheetSeriesNavigationTitle => 'Serien-Navigation';
 
   @override
-  String get tipsSheetSeriesNavigationDesc =>
-      'Tippe in den Buchdetails auf den Seriennamen, um alle Bücher der Serie in Lesereihenfolge zu sehen, mit Reihenfolge-Badges auf jedem Cover.';
+  String get tipsSheetSeriesNavigationDesc => 'Tippe in den Buchdetails auf den Seriennamen, um alle Bücher der Serie in Lesereihenfolge zu sehen, mit Reihenfolge-Badges auf jedem Cover.';
 
   @override
   String get tipsSheetSwipeBetweenBooksTitle => 'Zwischen Büchern wischen';
 
   @override
-  String get tipsSheetSwipeBetweenBooksDesc =>
-      'Wische auf dem Absorbing-Bildschirm nach links und rechts, um zwischen deinen angefangenen Büchern zu wechseln. Im manuellen Warteschlangenmodus dienen die Karten als Warteschlange, sodass das nächste Buch automatisch startet, wenn das aktuelle endet.';
+  String get tipsSheetSwipeBetweenBooksDesc => 'Wische auf dem Absorbing-Bildschirm nach links und rechts, um zwischen deinen angefangenen Büchern zu wechseln. Im manuellen Warteschlangenmodus dienen die Karten als Warteschlange, sodass das nächste Buch automatisch startet, wenn das aktuelle endet.';
 
   @override
   String get tipsSheetTapToSeekTitle => 'Tippen zum Spulen';
 
   @override
-  String get tipsSheetTapToSeekDesc =>
-      'Tippe irgendwo auf den Kapitel- oder Buchfortschrittsbalken, um direkt zu dieser Stelle zu springen. Du kannst die Balken auch ziehen, um feiner zu steuern.';
+  String get tipsSheetTapToSeekDesc => 'Tippe irgendwo auf den Kapitel- oder Buchfortschrittsbalken, um direkt zu dieser Stelle zu springen. Du kannst die Balken auch ziehen, um feiner zu steuern.';
 
   @override
-  String get tipsSheetSpeedAdjustedTimeTitle =>
-      'Geschwindigkeitsangepasste Zeit';
+  String get tipsSheetSpeedAdjustedTimeTitle => 'Geschwindigkeitsangepasste Zeit';
 
   @override
-  String get tipsSheetSpeedAdjustedTimeDesc =>
-      'Restzeit und Kapitelzeiten passen sich automatisch deiner Wiedergabegeschwindigkeit an. Hörst du mit 1,5x? Die angezeigte Zeit zeigt, wie lange es tatsächlich dauert.';
+  String get tipsSheetSpeedAdjustedTimeDesc => 'Restzeit und Kapitelzeiten passen sich automatisch deiner Wiedergabegeschwindigkeit an. Hörst du mit 1,5x? Die angezeigte Zeit zeigt, wie lange es tatsächlich dauert.';
 
   @override
   String get tipsSheetPlaybackHistoryTitle => 'Wiedergabe-Verlauf';
 
   @override
-  String get tipsSheetPlaybackHistoryDesc =>
-      'Tippe auf einer Karte auf den Verlaufs-Button, um eine Zeitleiste mit jeder Wiedergabe, Pause, Sprung und Geschwindigkeitsänderung zu sehen. Tippe auf ein Ereignis, um zu dieser Stelle zurückzuspringen.';
+  String get tipsSheetPlaybackHistoryDesc => 'Tippe auf einer Karte auf den Verlaufs-Button, um eine Zeitleiste mit jeder Wiedergabe, Pause, Sprung und Geschwindigkeitsänderung zu sehen. Tippe auf ein Ereignis, um zu dieser Stelle zurückzuspringen.';
 
   @override
   String get tipsSheetAutoRewindTitle => 'Auto-Zurückspulen';
 
   @override
-  String get tipsSheetAutoRewindDesc =>
-      'Wenn du nach einer Pause weiterhörst, spult Absorb automatisch ein paar Sekunden zurück, damit du den Anschluss nicht verlierst. Wie weit zurückgespult wird, hängt davon ab, wie lange du weg warst. In den Einstellungen anpassbar.';
+  String get tipsSheetAutoRewindDesc => 'Wenn du nach einer Pause weiterhörst, spult Absorb automatisch ein paar Sekunden zurück, damit du den Anschluss nicht verlierst. Wie weit zurückgespult wird, hängt davon ab, wie lange du weg warst. In den Einstellungen anpassbar.';
 
   @override
   String get tipsSheetSeriesQueueModeTitle => 'Serien-Warteschlangenmodus';
 
   @override
-  String get tipsSheetSeriesQueueModeDesc =>
-      'Wenn du ein Buch beendest, das Teil einer Serie ist, kann Absorb automatisch das nächste Buch abspielen. Stelle den Warteschlangenmodus in den Einstellungen auf \"Serie\".';
+  String get tipsSheetSeriesQueueModeDesc => 'Wenn du ein Buch beendest, das Teil einer Serie ist, kann Absorb automatisch das nächste Buch abspielen. Stelle den Warteschlangenmodus in den Einstellungen auf \"Serie\".';
 
   @override
   String get tipsSheetOfflineModeTitle => 'Offline-Modus';
 
   @override
-  String get tipsSheetOfflineModeDesc =>
-      'Tippe auf dem Absorbing-Bildschirm auf den Flugzeug-Button, um in den Offline-Modus zu wechseln. Das stoppt die Synchronisierung, spart Daten und zeigt nur deine heruntergeladenen Bücher. Ideal für Flüge oder schlechten Empfang.';
+  String get tipsSheetOfflineModeDesc => 'Tippe auf dem Absorbing-Bildschirm auf den Flugzeug-Button, um in den Offline-Modus zu wechseln. Das stoppt die Synchronisierung, spart Daten und zeigt nur deine heruntergeladenen Bücher. Ideal für Flüge oder schlechten Empfang.';
 
   @override
   String get tipsSheetUpcomingReleasesTitle => 'Kommende Veröffentlichungen';
 
   @override
-  String get tipsSheetUpcomingReleasesDesc =>
-      'Tippe im Serien-Tab erneut auf Serien, um die Sortierungs- und Filterfunktionen aufzurufen. Tippe dort auf \"Kommende Veröffentlichungen\" und wähle deine Audible Region, um neue Bücher zu deinen Serien zu entdecken, geordnet nach Veröffentlichungsdatum.';
+  String get tipsSheetUpcomingReleasesDesc => 'Tippe im Serien-Tab erneut auf Serien, um die Sortierungs- und Filterfunktionen aufzurufen. Tippe dort auf \"Kommende Veröffentlichungen\" und wähle deine Audible Region, um neue Bücher zu deinen Serien zu entdecken, geordnet nach Veröffentlichungsdatum.';
 
   @override
   String get tipsSheetPerBookEqTitle => 'Equalizer pro Buch';
 
   @override
-  String get tipsSheetPerBookEqDesc =>
-      'Jedes Buch merkt sich seine eigenen EQ-Einstellungen. Stell den EQ einmal für ein Sci-Fi-Epos ein und beim nächsten Mal klingt es genauso.';
+  String get tipsSheetPerBookEqDesc => 'Jedes Buch merkt sich seine eigenen EQ-Einstellungen. Stell den EQ einmal für ein Sci-Fi-Epos ein und beim nächsten Mal klingt es genauso.';
 
   @override
   String get tipsSheetPerBookSpeedTitle => 'Geschwindigkeit pro Buch';
 
   @override
-  String get tipsSheetPerBookSpeedDesc =>
-      'Die Wiedergabegeschwindigkeit wird pro Buch gespeichert. Sachbücher mit 1,5x und dramatische Romane mit 1,0x hören - ohne es jedes Mal neu einstellen zu müssen.';
+  String get tipsSheetPerBookSpeedDesc => 'Die Wiedergabegeschwindigkeit wird pro Buch gespeichert. Sachbücher mit 1,5x und dramatische Romane mit 1,0x hören - ohne es jedes Mal neu einstellen zu müssen.';
 
   @override
   String get tipsSheetAutoSleepWindowTitle => 'Auto-Sleep-Zeitfenster';
 
   @override
-  String get tipsSheetAutoSleepWindowDesc =>
-      'Wähle die Stunden, in denen du normalerweise einschläfst, und der Sleep-Timer startet automatisch, wenn du in diesem Fenster zu hören beginnst.';
+  String get tipsSheetAutoSleepWindowDesc => 'Wähle die Stunden, in denen du normalerweise einschläfst, und der Sleep-Timer startet automatisch, wenn du in diesem Fenster zu hören beginnst.';
 
   @override
   String get tipsSheetSleepFadeChimeTitle => 'Sleep-Fade und Klangzeichen';
 
   @override
-  String get tipsSheetSleepFadeChimeDesc =>
-      'Wenn der Sleep-Timer endet, wird das Audio langsam ausgeblendet und ein optionales Klangzeichen ertönt, damit nicht mitten im Satz abgeschnitten wird.';
+  String get tipsSheetSleepFadeChimeDesc => 'Wenn der Sleep-Timer endet, wird das Audio langsam ausgeblendet und ein optionales Klangzeichen ertönt, damit nicht mitten im Satz abgeschnitten wird.';
 
   @override
   String get tipsSheetCarModeTitle => 'Auto-Modus';
 
   @override
-  String get tipsSheetCarModeDesc =>
-      'Tippe auf das Auto-Symbol, um in den Modus mit großen Buttons zu wechseln, der für sicherere Bedienung beim Fahren gedacht ist.';
+  String get tipsSheetCarModeDesc => 'Tippe auf das Auto-Symbol, um in den Modus mit großen Buttons zu wechseln, der für sicherere Bedienung beim Fahren gedacht ist.';
 
   @override
   String get tipsSheetAudibleSeriesTitle => 'Audible-Serien-Suche';
 
   @override
-  String get tipsSheetAudibleSeriesDesc =>
-      'Öffne eine Serie und tippe auf das Drei-Punkte-Symbol, um die komplette Serienliste von Audible zu laden, inklusive fehlender Einträge und noch nicht gestarteter Bücher.';
+  String get tipsSheetAudibleSeriesDesc => 'Öffne eine Serie und tippe auf das Drei-Punkte-Symbol, um die komplette Serienliste von Audible zu laden, inklusive fehlender Einträge und noch nicht gestarteter Bücher.';
 
   @override
   String get tipsSheetTranscribeBookmarkTitle => 'Lesezeichen transkribieren';
 
   @override
-  String get tipsSheetTranscribeBookmarkDesc =>
-      'Turn the audio at any bookmark into text, fully on your device. Enable it in Settings under Advanced > Transcription and download a model, then tap Transcribe on a bookmark - the text lands in its note, ready to fix up or share.';
+  String get tipsSheetTranscribeBookmarkDesc => 'Turn the audio at any bookmark into text, fully on your device. Enable it in Settings under Advanced > Transcription and download a model, then tap Transcribe on a bookmark - the text lands in its note, ready to fix up or share.';
 
   @override
-  String get tipsSheetFindBetweenFormatsTitle =>
-      'Wechsel zwischen Hörbuch und eBook';
+  String get tipsSheetFindBetweenFormatsTitle => 'Wechsel zwischen Hörbuch und eBook';
 
   @override
-  String get tipsSheetFindBetweenFormatsDesc =>
-      'With transcription on and the book downloaded, pause and tap Find position in ebook on the player to open the ebook at the passage you just heard. In the reader, select some text and tap the headphones to start the audiobook right there.';
+  String get tipsSheetFindBetweenFormatsDesc => 'With transcription on and the book downloaded, pause and tap Find position in ebook on the player to open the ebook at the passage you just heard. In the reader, select some text and tap the headphones to start the audiobook right there.';
 
   @override
   String get tipsSheetShareQuoteTitle => 'Share Quotes';
 
   @override
-  String get tipsSheetShareQuoteDesc =>
-      'Share an ebook highlight or a bookmark note as an image with the quote over the book cover. Look for the share option on highlights and in the bookmark sheet.';
+  String get tipsSheetShareQuoteDesc => 'Share an ebook highlight or a bookmark note as an image with the quote over the book cover. Look for the share option on highlights and in the bookmark sheet.';
 
   @override
   String get tipsSheetClipExportTitle => 'Audio-Clips exportieren';
 
   @override
-  String get tipsSheetClipExportDesc =>
-      'Öffne ein Lesezeichen und tippe Clip exportieren um einen kurzen Audioschnipsel des Buches, inklusive Coverart zu erstellen - Super um deine Lieblings Szenen zu teilen.';
+  String get tipsSheetClipExportDesc => 'Öffne ein Lesezeichen und tippe Clip exportieren um einen kurzen Audioschnipsel des Buches, inklusive Coverart zu erstellen - Super um deine Lieblings Szenen zu teilen.';
 
   @override
   String get tipsSheetAllHighlightsTitle => 'All Highlights in One Place';
 
   @override
-  String get tipsSheetAllHighlightsDesc =>
-      'The All Bookmarks page has a Highlights tab collecting every ebook highlight from every book. Tap one to share it or jump back into the book.';
+  String get tipsSheetAllHighlightsDesc => 'The All Bookmarks page has a Highlights tab collecting every ebook highlight from every book. Tap one to share it or jump back into the book.';
 
   @override
   String get tipsSheetVolumeKeyPagesTitle => 'Volume-Key Page Turns';
 
   @override
-  String get tipsSheetVolumeKeyPagesDesc =>
-      'Turn ebook pages with the volume keys. Enable it in the reader\'s settings - normal or mirrored direction, and it can stay on even while audio is playing.';
+  String get tipsSheetVolumeKeyPagesDesc => 'Turn ebook pages with the volume keys. Enable it in the reader\'s settings - normal or mirrored direction, and it can stay on even while audio is playing.';
 
   @override
   String get tipsSheetSettingsSyncTitle => 'Settings Sync';
 
   @override
-  String get tipsSheetSettingsSyncDesc =>
-      'Keep your settings, per-book speeds and Absorbing order in step across devices through your own WebDAV server. Set it up in Settings under Backup and sync.';
+  String get tipsSheetSettingsSyncDesc => 'Keep your settings, per-book speeds and Absorbing order in step across devices through your own WebDAV server. Set it up in Settings under Backup and sync.';
 
   @override
   String get tipsSheetNavLongPressTitle => 'Long-Press the Bottom Tabs';
 
   @override
-  String get tipsSheetNavLongPressDesc =>
-      'Hold the Home tab to switch libraries from any page. Hold the Library tab to jump straight into search.';
+  String get tipsSheetNavLongPressDesc => 'Hold the Home tab to switch libraries from any page. Hold the Library tab to jump straight into search.';
 
   @override
   String get bookCardUnknownTitle => 'Unbekannter Titel';
@@ -6798,8 +6447,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get cardEdgeProgressHalfSpeed => 'Halbe Geschwindigkeit';
 
   @override
-  String get authSessionExpired =>
-      'Sitzung abgelaufen. Bitte melde dich erneut an.';
+  String get authSessionExpired => 'Sitzung abgelaufen. Bitte melde dich erneut an.';
 
   @override
   String authCannotReachServer(String url) {
@@ -6807,22 +6455,19 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get authInvalidUsernameOrPassword =>
-      'Ungültiger Benutzername oder Passwort';
+  String get authInvalidUsernameOrPassword => 'Ungültiger Benutzername oder Passwort';
 
   @override
   String get authInvalidApiKey => 'Ungültiger API-Schlüssel';
 
   @override
-  String get authLoginFailedDetail =>
-      'Anmeldung fehlgeschlagen - prüfe Serveradresse und Zugangsdaten';
+  String get authLoginFailedDetail => 'Anmeldung fehlgeschlagen - prüfe Serveradresse und Zugangsdaten';
 
   @override
   String get authUnexpectedServerResponse => 'Unerwartete Server-Antwort';
 
   @override
-  String get authSsoUnexpectedResponse =>
-      'SSO hat eine unerwartete Antwort zurückgegeben';
+  String get authSsoUnexpectedResponse => 'SSO hat eine unerwartete Antwort zurückgegeben';
 
   @override
   String get authSwitchedToLocalServer => 'Zu lokalem Server gewechselt';
@@ -6927,15 +6572,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get downloadNotifProgressChannelName => 'Download-Fortschritt';
 
   @override
-  String get downloadNotifProgressChannelDesc =>
-      'Zeigt den Fortschritt während Hörbuch-Downloads';
+  String get downloadNotifProgressChannelDesc => 'Zeigt den Fortschritt während Hörbuch-Downloads';
 
   @override
   String get downloadNotifAlertChannelName => 'Download-Benachrichtigungen';
 
   @override
-  String get downloadNotifAlertChannelDesc =>
-      'Benachrichtigungen, wenn Downloads beendet werden oder fehlschlagen';
+  String get downloadNotifAlertChannelDesc => 'Benachrichtigungen, wenn Downloads beendet werden oder fehlschlagen';
 
   @override
   String get downloadNotifDownloadingTitle => 'Wird heruntergeladen…';
@@ -6971,26 +6614,19 @@ class AppLocalizationsDe extends AppLocalizations {
   String get downloadNotifFailedTitle => 'Download fehlgeschlagen';
 
   @override
-  String get upcomingNotifChannelName =>
-      'Suche nach kommenden Veröffentlichungen';
+  String get upcomingNotifChannelName => 'Suche nach kommenden Veröffentlichungen';
 
   @override
-  String get upcomingNotifChannelDesc =>
-      'Zeigt den Fortschritt beim Scannen nach kommenden Veröffentlichungen';
+  String get upcomingNotifChannelDesc => 'Zeigt den Fortschritt beim Scannen nach kommenden Veröffentlichungen';
 
   @override
-  String get upcomingNotifScanTitle =>
-      'Suche nach kommenden Veröffentlichungen';
+  String get upcomingNotifScanTitle => 'Suche nach kommenden Veröffentlichungen';
 
   @override
   String get upcomingNotifStartingScan => 'Suche wird gestartet…';
 
   @override
-  String upcomingNotifCheckingSeries(
-    String seriesName,
-    int current,
-    int total,
-  ) {
+  String upcomingNotifCheckingSeries(String seriesName, int current, int total) {
     return 'Prüfe $seriesName… ($current/$total)';
   }
 
@@ -7030,12 +6666,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get carConnectAutoplayIos => 'Start playback when CarPlay connects';
 
   @override
-  String get carConnectAutoplayOnSubtitle =>
-      'The last book you were listening to starts by itself when the car connects';
+  String get carConnectAutoplayOnSubtitle => 'The last book you were listening to starts by itself when the car connects';
 
   @override
-  String get carConnectAutoplayOffSubtitle =>
-      'Playback waits for you to press play';
+  String get carConnectAutoplayOffSubtitle => 'Playback waits for you to press play';
 
   @override
   String get androidAutoCatBooks => 'Bücher';
@@ -7050,23 +6684,19 @@ class AppLocalizationsDe extends AppLocalizations {
   String get showTipsAgain => 'Tipps wieder anzeigen';
 
   @override
-  String get showTipsAgainSubtitle =>
-      'Bringe ausgeblendete Funktions-Tipps zurück';
+  String get showTipsAgainSubtitle => 'Bringe ausgeblendete Funktions-Tipps zurück';
 
   @override
   String get tipsRestored => 'Tipps wiederhergestellt';
 
   @override
-  String get resetSpeedPresets =>
-      'Geschwindigkeits-Voreinstellungen zurücksetzen';
+  String get resetSpeedPresets => 'Geschwindigkeits-Voreinstellungen zurücksetzen';
 
   @override
-  String get resetSpeedPresetsSubtitle =>
-      'Standard-Wiedergabegeschwindigkeiten wiederherstellen';
+  String get resetSpeedPresetsSubtitle => 'Standard-Wiedergabegeschwindigkeiten wiederherstellen';
 
   @override
-  String get speedPresetsReset =>
-      'Geschwindigkeits-Voreinstellungen zurückgesetzt';
+  String get speedPresetsReset => 'Geschwindigkeits-Voreinstellungen zurückgesetzt';
 
   @override
   String get editAuthor => 'Autor bearbeiten';
@@ -7084,15 +6714,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get authorRemoveImageTitle => 'Autorenbild entfernen?';
 
   @override
-  String get authorRemoveImageConfirm =>
-      'Dadurch wird das Bild auf dem Server gelöscht.';
+  String get authorRemoveImageConfirm => 'Dadurch wird das Bild auf dem Server gelöscht.';
 
   @override
   String get authorImageRemoved => 'Bild entfernt';
 
   @override
-  String get authorImageFailed =>
-      'Das Autorenbild konnte nicht aktualisiert werden';
+  String get authorImageFailed => 'Das Autorenbild konnte nicht aktualisiert werden';
 
   @override
   String get authorUpdated => 'Autor aktualisiert';
@@ -7112,8 +6740,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get authorQuickMatchHint =>
-      'Name, ASIN, Beschreibung und Bild von Audible der gewählten Region abrufen.';
+  String get authorQuickMatchHint => 'Name, ASIN, Beschreibung und Bild von Audible der gewählten Region abrufen.';
 
   @override
   String get region => 'Region';
@@ -7137,16 +6764,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get chapterNotConnected => 'Nicht mit dem Server verbunden';
 
   @override
-  String get chapterErrorFirstNotZero =>
-      'Das erste Kapitel muss bei 0:00 beginnen';
+  String get chapterErrorFirstNotZero => 'Das erste Kapitel muss bei 0:00 beginnen';
 
   @override
-  String get chapterErrorStartAfterPrevious =>
-      '\"Beginn\" muss nach dem vorherigen Kapitel liegen';
+  String get chapterErrorStartAfterPrevious => '\"Beginn\" muss nach dem vorherigen Kapitel liegen';
 
   @override
-  String get chapterErrorStartBeforeEnd =>
-      '\"Beginn\" muss vor dem Ende des Buches liegen';
+  String get chapterErrorStartBeforeEnd => '\"Beginn\" muss vor dem Ende des Buches liegen';
 
   @override
   String get chapterErrorTitleRequired => 'Titel erforderlich';
@@ -7178,8 +6802,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get chapterNoAudioForPosition => 'Kein Audio für diese Position';
 
   @override
-  String get chapterCouldNotPlayPreview =>
-      'Vorschau konnte nicht abgespielt werden';
+  String get chapterCouldNotPlayPreview => 'Vorschau konnte nicht abgespielt werden';
 
   @override
   String chapterStartSetTo(String time) {
@@ -7213,22 +6836,19 @@ class AppLocalizationsDe extends AppLocalizations {
   String get chapterDiscardTitle => 'Änderungen verwerfen?';
 
   @override
-  String get chapterDiscardMessage =>
-      'Zu den gespeicherten Kapitel zurückkehren.';
+  String get chapterDiscardMessage => 'Zu den gespeicherten Kapitel zurückkehren.';
 
   @override
   String get chapterRemoveAllTitle => 'Alle Kapitel entfernen?';
 
   @override
-  String get chapterRemoveAllMessage =>
-      'Dies entfernt alle Kapitel aus diesem Buch.';
+  String get chapterRemoveAllMessage => 'Dies entfernt alle Kapitel aus diesem Buch.';
 
   @override
   String get chapterAllRemoved => 'Alle Kapitel wurden entfernt';
 
   @override
-  String get chapterFixHighlighted =>
-      'Korrigiere zuerst die markierten Kapitel';
+  String get chapterFixHighlighted => 'Korrigiere zuerst die markierten Kapitel';
 
   @override
   String get chaptersUpdated => 'Kapitel aktualisiert';
@@ -7264,8 +6884,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get chapterShiftBySeconds => 'Verschieben um (Sekunden)';
 
   @override
-  String get chapterShiftHint =>
-      'Verschiebt jedes entsperrte Kapitel. Verwende einen negativen Wert, um sie früher zu verschieben.';
+  String get chapterShiftHint => 'Verschiebt jedes entsperrte Kapitel. Verwende einen negativen Wert, um sie früher zu verschieben.';
 
   @override
   String get chapterBack1Second => '1 Sekunde zurück';
@@ -7309,8 +6928,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get chapterFindTitle => 'Finde Kapitel';
 
   @override
-  String get chapterFindSubtitle =>
-      'Suche nach Kapitel bei Audible/Audnexus mittels ASIN.';
+  String get chapterFindSubtitle => 'Suche nach Kapitel bei Audible/Audnexus mittels ASIN.';
 
   @override
   String get chapterEnterAsin => 'ASIN eingeben';
@@ -7335,12 +6953,10 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get chapterAudibleLonger =>
-      'Die Audible Version ist länger als deine Datei - spätere Kapitel könnten abweichen.';
+  String get chapterAudibleLonger => 'Die Audible Version ist länger als deine Datei - spätere Kapitel könnten abweichen.';
 
   @override
-  String get chapterAudibleShorter =>
-      'Die Audible Version ist kürzer als deine Datei - spätere Kapitel könnten abweichen.';
+  String get chapterAudibleShorter => 'Die Audible Version ist kürzer als deine Datei - spätere Kapitel könnten abweichen.';
 
   @override
   String get chapterTitlesOnly => 'Nur Titel';
@@ -7352,8 +6968,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get coverSearchTitle => 'Nach einem Cover suchen';
 
   @override
-  String get coverSearchRefineHint =>
-      'Den Titel/Autor verfeinern, um die Ergebnisse aufzuräumen - das ändert das Buch nicht.';
+  String get coverSearchRefineHint => 'Den Titel/Autor verfeinern, um die Ergebnisse aufzuräumen - das ändert das Buch nicht.';
 
   @override
   String get coverNoneFound => 'Keine Cover gefunden';
@@ -7374,23 +6989,19 @@ class AppLocalizationsDe extends AppLocalizations {
   String get coverUnknownResolution => 'Unbekannte Auflösung';
 
   @override
-  String get embedIntro =>
-      'Bette Metadaten wie Cover und Kapitel in Audiodateien ein.';
+  String get embedIntro => 'Bette Metadaten wie Cover und Kapitel in Audiodateien ein.';
 
   @override
   String get embedBackupOption => 'Audiodateien zuerst sichern';
 
   @override
-  String get embedNoteInFolder =>
-      'Metadaten werden in die Audiodateien in deinem Hörbuchordner eingebettet.';
+  String get embedNoteInFolder => 'Metadaten werden in die Audiodateien in deinem Hörbuchordner eingebettet.';
 
   @override
-  String get embedNoteMultiTrack =>
-      'Kapitel werden nicht in Hörbücher eingebettet, die auf mehrere Dateien aufgeteilt sind.';
+  String get embedNoteMultiTrack => 'Kapitel werden nicht in Hörbücher eingebettet, die auf mehrere Dateien aufgeteilt sind.';
 
   @override
-  String get embedNoteNavigateAway =>
-      'Du kannst diese Seite verlassen, sobald die Aufgabe gestartet wurde.';
+  String get embedNoteNavigateAway => 'Du kannst diese Seite verlassen, sobald die Aufgabe gestartet wurde.';
 
   @override
   String get embedStartButton => 'Metadaten einbetten';
@@ -7412,8 +7023,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get taskStarting => 'Wird gestartet...';
 
   @override
-  String get embedBackupNoteIntro =>
-      'Eine Sicherung der ursprünglichen Audiodateien erfolgt auf dem Server unter ';
+  String get embedBackupNoteIntro => 'Eine Sicherung der ursprünglichen Audiodateien erfolgt auf dem Server unter ';
 
   @override
   String embedBackupNotePath(String itemId) {
@@ -7421,8 +7031,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get embedBackupNoteOutro =>
-      '. Stelle sicher, dass du den Item-Cache regelmäßig löschst.';
+  String get embedBackupNoteOutro => '. Stelle sicher, dass du den Item-Cache regelmäßig löschst.';
 
   @override
   String get embedDialogTitle => 'Eingebettete Metadaten';
@@ -7495,8 +7104,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get adminApiKeysActive => 'Aktiv';
 
   @override
-  String get adminApiKeysActiveSub =>
-      'Der Key funktioniert direkt nach dem Erstellen';
+  String get adminApiKeysActiveSub => 'Der Key funktioniert direkt nach dem Erstellen';
 
   @override
   String get adminApiKeysInactive => 'Inaktiv';
@@ -7514,8 +7122,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get adminApiKeysTokenLabel => 'Dein neuer API Key';
 
   @override
-  String get adminApiKeysCopyWarning =>
-      'Kopiere jetzt diesen Key. Aus Sicherheitsgründen wird dieser nicht mehr angezeigt.';
+  String get adminApiKeysCopyWarning => 'Kopiere jetzt diesen Key. Aus Sicherheitsgründen wird dieser nicht mehr angezeigt.';
 
   @override
   String get adminApiKeysCopy => 'Kopieren';
@@ -7545,19 +7152,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get adminApiKeysFailedCreate => 'API Key konnte nicht erstellt werden';
 
   @override
-  String get adminApiKeysFailedDelete =>
-      'API Key konnte nicht widerrufen werden';
+  String get adminApiKeysFailedDelete => 'API Key konnte nicht widerrufen werden';
 
   @override
-  String get adminApiKeysFailedUpdate =>
-      'API Key konnte nicht aktualisiert werden';
+  String get adminApiKeysFailedUpdate => 'API Key konnte nicht aktualisiert werden';
 
   @override
   String get adminApiKeysEmpty => 'Noch keine API Key vorhanden';
 
   @override
-  String get adminApiKeysEmptySub =>
-      'Erstelle einen Key, damit Apps und Skripte deinen Server erreichen können';
+  String get adminApiKeysEmptySub => 'Erstelle einen Key, damit Apps und Skripte deinen Server erreichen können';
 
   @override
   String get adminApiKeysNeverUsed => 'Nie benutzt';
@@ -7646,15 +7250,13 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get clipExportClamped =>
-      'Clip gespeichert, gekürzt bis zum Ende dieses Titels';
+  String get clipExportClamped => 'Clip gespeichert, gekürzt bis zum Ende dieses Titels';
 
   @override
   String get clipExportFailed => 'Clip konnte nicht exportiert werden.';
 
   @override
-  String get clipDownloadToExport =>
-      'Lade dieses Buch zuerst herunter, um einen Clip auf das iPhone zu exportieren.';
+  String get clipDownloadToExport => 'Lade dieses Buch zuerst herunter, um einen Clip auf das iPhone zu exportieren.';
 
   @override
   String get fsPickerTitle => 'Ordner auswählen';
@@ -7672,19 +7274,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get adminLibrariesManage => 'Bibliotheken';
 
   @override
-  String get adminLibrariesManageSubtitle =>
-      'Erstellen, bearbeiten und umsortieren';
+  String get adminLibrariesManageSubtitle => 'Erstellen, bearbeiten und umsortieren';
 
   @override
   String get adminUploadTitle => 'Medien Hochladen';
 
   @override
-  String get adminUploadSubtitle =>
-      'Bücher und Podcasts aus Dateien hinzufügen';
+  String get adminUploadSubtitle => 'Bücher und Podcasts aus Dateien hinzufügen';
 
   @override
-  String get adminUploadNoLibraries =>
-      'Erstelle eine Bibliothek, bevor du die Medien hochlädst.';
+  String get adminUploadNoLibraries => 'Erstelle eine Bibliothek, bevor du die Medien hochlädst.';
 
   @override
   String get adminUploadDestination => 'Ziel';
@@ -7702,8 +7301,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get adminUploadAutoMetadata => 'Metadaten automatisch abrufen';
 
   @override
-  String get adminUploadAutoMetadataSubtitle =>
-      'Titel, Autor und Reihe aus der besten Übereinstimmung übernehmen';
+  String get adminUploadAutoMetadataSubtitle => 'Titel, Autor und Reihe aus der besten Übereinstimmung übernehmen';
 
   @override
   String get adminUploadMetadataProvider => 'Metadaten-Anbieter';
@@ -7712,12 +7310,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get adminUploadMetadataSearching => 'Suche nach Metadaten...';
 
   @override
-  String get adminUploadMetadataNoResults =>
-      'Keine Metadaten gefunden. Du kannst dieses Element trotzdem hochladen.';
+  String get adminUploadMetadataNoResults => 'Keine Metadaten gefunden. Du kannst dieses Element trotzdem hochladen.';
 
   @override
-  String get adminUploadMetadataFailed =>
-      'Konnte nicht nach Metadaten suchen. Du kannst dieses Element trotzdem hochladen.';
+  String get adminUploadMetadataFailed => 'Konnte nicht nach Metadaten suchen. Du kannst dieses Element trotzdem hochladen.';
 
   @override
   String get adminUploadDestinationPreview => 'Server Ziel';
@@ -7743,20 +7339,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get adminUploadAddFiles => 'Dateien hinzufügen';
 
   @override
-  String get adminUploadBookFilesHint =>
-      'Wähle Audio- oder eBook-Dateien. Du kannst auch Cover- und Metadatendateien einbinden.';
+  String get adminUploadBookFilesHint => 'Wähle Audio- oder eBook-Dateien. Du kannst auch Cover- und Metadatendateien einbinden.';
 
   @override
-  String get adminUploadPodcastFilesHint =>
-      'Wähle eine oder mehrere Audiodateien. Du kannst auch Cover- und Metadatendateien einfügen.';
+  String get adminUploadPodcastFilesHint => 'Wähle eine oder mehrere Audiodateien. Du kannst auch Cover- und Metadatendateien einfügen.';
 
   @override
-  String get adminUploadUnsupportedFiles =>
-      'Einige der ausgewählten Dateien werden von Audiobookshelf nicht unterstützt.';
+  String get adminUploadUnsupportedFiles => 'Einige der ausgewählten Dateien werden von Audiobookshelf nicht unterstützt.';
 
   @override
-  String get adminUploadFilePickerFailed =>
-      'Konnte die gewählten Dateien nicht öffnen.';
+  String get adminUploadFilePickerFailed => 'Konnte die gewählten Dateien nicht öffnen.';
 
   @override
   String get adminUploadTitleRequired => 'Titel eingeben';
@@ -7771,20 +7363,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get adminUploadFilesRequired => 'Mindestens eine Datei auswählen';
 
   @override
-  String get adminUploadPodcastFileRequired =>
-      'Wähle mindestens eine Audiodatei für diesen Podcast.';
+  String get adminUploadPodcastFileRequired => 'Wähle mindestens eine Audiodatei für diesen Podcast.';
 
   @override
-  String get adminUploadBookFileRequired =>
-      'Wähle mindestens eine Audio- oder eBook-Datei für dieses Buch.';
+  String get adminUploadBookFileRequired => 'Wähle mindestens eine Audio- oder eBook-Datei für dieses Buch.';
 
   @override
-  String get adminUploadPathCheckFailed =>
-      'Der Zielordner konnte nicht überprüft werden. Es wurde nichts hochgeladen.';
+  String get adminUploadPathCheckFailed => 'Der Zielordner konnte nicht überprüft werden. Es wurde nichts hochgeladen.';
 
   @override
-  String get adminUploadDestinationExists =>
-      'Dieser Zielordner existiert bereits auf dem Server.';
+  String get adminUploadDestinationExists => 'Dieser Zielordner existiert bereits auf dem Server.';
 
   @override
   String adminUploadDestinationUsedBy(String title) {
@@ -7816,8 +7404,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get adminUploadReselectFiles =>
-      'Wähle die Dateien erneut aus, bevor du es wieder versuchst.';
+  String get adminUploadReselectFiles => 'Wähle die Dateien erneut aus, bevor du es wieder versuchst.';
 
   @override
   String get adminServerSettings => 'Servereinstellungen';
@@ -7835,8 +7422,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get adminAllSessions => 'Alle Sitzungen';
 
   @override
-  String get adminAllSessionsSubtitle =>
-      'Alle Hörsitzungen anzeigen und verwalten';
+  String get adminAllSessionsSubtitle => 'Alle Hörsitzungen anzeigen und verwalten';
 
   @override
   String get adminSessionsAllUsers => 'Alle Benutzer';
@@ -7971,15 +7557,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get libNoneYet => 'Noch keine Bibliotheken vorhanden';
 
   @override
-  String get libReorderFailed =>
-      'Neue Reihenfolge konnte nicht gespeichert werden';
+  String get libReorderFailed => 'Neue Reihenfolge konnte nicht gespeichert werden';
 
   @override
   String get libDeleteTitle => 'Bibliothek löschen?';
 
   @override
-  String get libDeleteBody =>
-      'Dies entfernt die Bibliothek und alle Elemente dauerhaft vom Server.';
+  String get libDeleteBody => 'Dies entfernt die Bibliothek und alle Elemente dauerhaft vom Server.';
 
   @override
   String get libDeleted => 'Bibliothek gelöscht';
@@ -8047,12 +7631,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get libDisableWatcher => 'Ordnerbeobachter deaktivieren';
 
   @override
-  String get libSkipAsin =>
-      'Überspringe den Abgleich von Büchern die über eine ASIN verfügen';
+  String get libSkipAsin => 'Überspringe den Abgleich von Büchern die über eine ASIN verfügen';
 
   @override
-  String get libSkipIsbn =>
-      'Überspringe den Abgleich von Büchern die über eine ISBN verfügen';
+  String get libSkipIsbn => 'Überspringe den Abgleich von Büchern die über eine ISBN verfügen';
 
   @override
   String get libHideSingleSeries => 'Einzelbuchreihe ausblenden';
@@ -8064,8 +7646,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get libEpubScripted => 'Scripted ePub Inhalt zulassen';
 
   @override
-  String get libLaterBooksOnly =>
-      'Nur aktuellere Bücher in Serie fortsetzen anzeigen';
+  String get libLaterBooksOnly => 'Nur aktuellere Bücher in Serie fortsetzen anzeigen';
 
   @override
   String get libPodcastRegion => 'Podcast Suchregion';
@@ -8104,8 +7685,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get libRemoveFoldersTitle => 'Ordner löschen?';
 
   @override
-  String get libRemoveFoldersBody =>
-      'Das Löschen eines Ordners entfernt alle seine Einträge aus der Bibliothek. Der Vorgang kann nicht rückgängig gemacht werden.';
+  String get libRemoveFoldersBody => 'Das Löschen eines Ordners entfernt alle seine Einträge aus der Bibliothek. Der Vorgang kann nicht rückgängig gemacht werden.';
 
   @override
   String get readEbook => 'Lesen';
@@ -8123,8 +7703,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get ebookRemovedOffline => 'Offlineinhalt entfernt';
 
   @override
-  String get ebookOfflineFailed =>
-      'Das eBook konnte nicht heruntergeladen werden';
+  String get ebookOfflineFailed => 'Das eBook konnte nicht heruntergeladen werden';
 
   @override
   String get ebookSaveToDevice => 'Auf Gerät speichern';
@@ -8133,12 +7712,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get ebookSaveToDeviceTitle => 'Auf Gerät speichern?';
 
   @override
-  String get ebookSaveToDeviceBody =>
-      'Dies speichert eine Kopie der eBook-Datei auf deinem Gerät (du bestimmst das Verzeichnis). Das Buch wird nicht im offline Reader verfügbar sein - verwende dafür den Download.';
+  String get ebookSaveToDeviceBody => 'Dies speichert eine Kopie der eBook-Datei auf deinem Gerät (du bestimmst das Verzeichnis). Das Buch wird nicht im offline Reader verfügbar sein - verwende dafür den Download.';
 
   @override
-  String get readerFormatUnsupported =>
-      'Dieses eBook-Format kann noch nicht im Reader geöffnet werden';
+  String get readerFormatUnsupported => 'Dieses eBook-Format kann noch nicht im Reader geöffnet werden';
 
   @override
   String get moreActions => 'Mehr';
@@ -8195,8 +7772,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get readerAutoScroll => 'Auto scroll';
 
   @override
-  String get readerAutoScrollSubtitle =>
-      'The next page paints over this one from the top down - drag the middle of the screen to change speed, tap to stop';
+  String get readerAutoScrollSubtitle => 'The next page paints over this one from the top down - drag the middle of the screen to change speed, tap to stop';
 
   @override
   String get readerAutoScrollStarted => 'Auto scroll started';
@@ -8219,8 +7795,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get readerVolumeNavWhilePlaying =>
-      'Selbst während Audio abgespielt wird';
+  String get readerVolumeNavWhilePlaying => 'Selbst während Audio abgespielt wird';
 
   @override
   String get readerMoreFonts => 'Weitere Schriftarten herunterladen';
@@ -8265,22 +7840,19 @@ class AppLocalizationsDe extends AppLocalizations {
   String get backupAndSync => 'Backup and sync';
 
   @override
-  String get backupAndSyncSubtitle =>
-      'Save a backup file, or keep settings in step across devices';
+  String get backupAndSyncSubtitle => 'Save a backup file, or keep settings in step across devices';
 
   @override
   String get syncSettingsExperimental => 'Experimentell';
 
   @override
-  String get syncSettingsExperimentalBody =>
-      'Sync is new and still being worked on. If two devices change things while they are apart, one side can lose its changes. Keep a backup file as your safe copy.';
+  String get syncSettingsExperimentalBody => 'Sync is new and still being worked on. If two devices change things while they are apart, one side can lose its changes. Keep a backup file as your safe copy.';
 
   @override
   String get syncSettingsNeedServer => 'Need a server?';
 
   @override
-  String get syncSettingsNeedServerSub =>
-      'Any WebDAV server works. Nextcloud is a free self-hosted one.';
+  String get syncSettingsNeedServerSub => 'Any WebDAV server works. Nextcloud is a free self-hosted one.';
 
   @override
   String get syncSettingsConnection => 'Verbindung';
@@ -8292,12 +7864,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get syncSettingsBackupFile => 'Backup file';
 
   @override
-  String get syncSettingsBackupFilePlain =>
-      'Save everything to a file you keep.';
+  String get syncSettingsBackupFilePlain => 'Save everything to a file you keep.';
 
   @override
-  String get syncSettingsBackupFileWithSync =>
-      'Save everything to a file you keep. Include login info and restoring it on another phone turns sync on there too.';
+  String get syncSettingsBackupFileWithSync => 'Save everything to a file you keep. Include login info and restoring it on another phone turns sync on there too.';
 
   @override
   String get syncSettingsStatusOff => 'Not syncing';
@@ -8315,12 +7885,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get syncSettingsIncludeRmab => 'ReadMeABook Einstellungen';
 
   @override
-  String get syncSettingsIncludeRmabSub =>
-      'Puts your ReadMeABook API token in the synced file';
+  String get syncSettingsIncludeRmabSub => 'Puts your ReadMeABook API token in the synced file';
 
   @override
-  String get syncSettingsSubtitle =>
-      'Keep your settings in step through your own WebDAV server';
+  String get syncSettingsSubtitle => 'Keep your settings in step through your own WebDAV server';
 
   @override
   String get syncSettingsEnable => 'Sync settings';
@@ -8329,8 +7897,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get syncSettingsServerUrl => 'WebDAV folder URL';
 
   @override
-  String get syncSettingsServerUrlHint =>
-      'https://cloud.example.com/remote.php/dav/files/you/Absorb';
+  String get syncSettingsServerUrlHint => 'https://cloud.example.com/remote.php/dav/files/you/Absorb';
 
   @override
   String get syncSettingsUsername => 'Username';
@@ -8342,8 +7909,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get syncSettingsHeaders => 'Custom headers (optional)';
 
   @override
-  String get syncSettingsHeadersHint =>
-      'One per line, like CF-Access-Client-Id: abc123';
+  String get syncSettingsHeadersHint => 'One per line, like CF-Access-Client-Id: abc123';
 
   @override
   String get syncSettingsTest => 'Test connection';
@@ -8370,19 +7936,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get syncSettingsNetworkError => 'Adresse konnte nicht erreicht werden';
 
   @override
-  String get syncSettingsNotConfigured =>
-      'Zuerst Adresse, Benutzername und Passwort ausfüllen';
+  String get syncSettingsNotConfigured => 'Zuerst Adresse, Benutzername und Passwort ausfüllen';
 
   @override
-  String get syncSettingsTooLarge =>
-      'Einstellungen zu groß zum synchronisieren';
+  String get syncSettingsTooLarge => 'Einstellungen zu groß zum synchronisieren';
 
   @override
   String get syncSettingsUploaded => 'Einstellungen hochgeladen';
 
   @override
-  String get syncSettingsApplied =>
-      'Einstellungen von anderem Gerät aktualisiert';
+  String get syncSettingsApplied => 'Einstellungen von anderem Gerät aktualisiert';
 
   @override
   String syncSettingsAppliedCount(int count) {
@@ -8412,8 +7975,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get navHoldPickBody =>
-      'Choose what a long press on this tab does. You can change it later in Settings.';
+  String get navHoldPickBody => 'Choose what a long press on this tab does. You can change it later in Settings.';
 
   @override
   String get navHoldSettingTitle => 'Tab hold shortcuts';
@@ -8509,8 +8071,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get bookStatsNobody => 'Noch niemand hat es gehört';
 
   @override
-  String get bookStatsScanning =>
-      'Scanning through sessions, this could take a while...';
+  String get bookStatsScanning => 'Scanning through sessions, this could take a while...';
 
   @override
   String bookStatsScanningCount(int done, int total) {
@@ -8560,8 +8121,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get syncSourceTitle => 'Which copy should sync keep?';
 
   @override
-  String get syncSourceBody =>
-      'This backup turned settings sync on. Use the server\'s last sync, or make this backup the source of truth? Choosing the backup replaces the copy on the server for all your synced devices.';
+  String get syncSourceBody => 'This backup turned settings sync on. Use the server\'s last sync, or make this backup the source of truth? Choosing the backup replaces the copy on the server for all your synced devices.';
 
   @override
   String get syncSourceUseServer => 'Server\'s last sync';
@@ -8570,16 +8130,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get syncSourceUseBackup => 'This backup';
 
   @override
-  String get syncSettingsWhatTravels =>
-      'Your preferences, per-book speeds, home layout, Absorbing order, notes and ebook highlights travel. Logins, download folders, auto-download switches, reader looks and anything not yet sent to your server stay on this device.';
+  String get syncSettingsWhatTravels => 'Your preferences, per-book speeds, home layout, Absorbing order, notes and ebook highlights travel. Logins, download folders, auto-download switches, reader looks and anything not yet sent to your server stay on this device.';
 
   @override
-  String get syncSettingsDownloadWarnTitle =>
-      'Replace this device\'s settings?';
+  String get syncSettingsDownloadWarnTitle => 'Replace this device\'s settings?';
 
   @override
-  String get syncSettingsDownloadWarnBody =>
-      'The synced copy will overwrite the settings on this device.';
+  String get syncSettingsDownloadWarnBody => 'The synced copy will overwrite the settings on this device.';
 
   @override
   String get syncSettingsDownloadWarnConfirm => 'Replace';
@@ -8591,8 +8148,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get dictionaryNotFound => 'No definition found for this word.';
 
   @override
-  String get dictionaryError =>
-      'Couldn\'t reach the dictionary. Check your connection.';
+  String get dictionaryError => 'Couldn\'t reach the dictionary. Check your connection.';
 
   @override
   String get dictionaryRetry => 'Retry';
@@ -8624,8 +8180,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get readerSearchEmpty =>
-      'Gib ein Wort oder Phrase ein und tippe auf Suche.';
+  String get readerSearchEmpty => 'Gib ein Wort oder Phrase ein und tippe auf Suche.';
 
   @override
   String readerSearchNoResults(String query) {
@@ -8636,23 +8191,19 @@ class AppLocalizationsDe extends AppLocalizations {
   String get transcriptionTitle => 'Transcription';
 
   @override
-  String get transcriptionAdvancedSubtitle =>
-      'For transcribing bookmarks and finding your spot between audiobook and ebook';
+  String get transcriptionAdvancedSubtitle => 'For transcribing bookmarks and finding your spot between audiobook and ebook';
 
   @override
   String get transcriptionEnable => 'Enable transcription';
 
   @override
-  String get transcriptionEnableSubtitle =>
-      'Adds Transcribe to bookmarks, Find position in ebook to the player, and Find in audiobook to the reader';
+  String get transcriptionEnableSubtitle => 'Adds Transcribe to bookmarks, Find position in ebook to the player, and Find in audiobook to the reader';
 
   @override
-  String get transcriptionDisclaimer =>
-      'Runs entirely on your device, nothing is sent anywhere. It uses extra battery and processing while it works, and only downloaded books can be transcribed.';
+  String get transcriptionDisclaimer => 'Runs entirely on your device, nothing is sent anywhere. It uses extra battery and processing while it works, and only downloaded books can be transcribed.';
 
   @override
-  String get transcriptionNeedModelHint =>
-      'Download a model below to start transcribing.';
+  String get transcriptionNeedModelHint => 'Download a model below to start transcribing.';
 
   @override
   String get transcriptionModelSection => 'Models';
@@ -8661,8 +8212,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get transcriptionModelTiny => 'Tiny';
 
   @override
-  String get transcriptionModelTinyDesc =>
-      'Quickest, less accurate. About 31 MB.';
+  String get transcriptionModelTinyDesc => 'Quickest, less accurate. About 31 MB.';
 
   @override
   String get transcriptionModelBase => 'Base';
@@ -8674,19 +8224,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get transcriptionModelSmall => 'Small';
 
   @override
-  String get transcriptionModelSmallDesc =>
-      'Slower but most accurate - best on a high-end phone. About 182 MB.';
+  String get transcriptionModelSmallDesc => 'Slower but most accurate - best on a high-end phone. About 182 MB.';
 
   @override
-  String get transcriptionAutoHint =>
-      'With more than one downloaded, each job picks between them. Books with an ebook get the quickest one, since the exact words come from the ebook anyway. Bookmarks on books without one get the most accurate.';
+  String get transcriptionAutoHint => 'With more than one downloaded, each job picks between them. Books with an ebook get the quickest one, since the exact words come from the ebook anyway. Bookmarks on books without one get the most accurate.';
 
   @override
   String get transcriptionDownload => 'Download';
 
   @override
-  String get transcriptionDownloadFailed =>
-      'Download failed. Check your connection and try again.';
+  String get transcriptionDownloadFailed => 'Download failed. Check your connection and try again.';
 
   @override
   String get transcribe => 'Transcribe';
@@ -8704,31 +8251,25 @@ class AppLocalizationsDe extends AppLocalizations {
   String get transcriptionSavedToNote => 'Saved to bookmark note';
 
   @override
-  String get transcriptionDisabledHint =>
-      'Turn on bookmark transcription in Settings, under Advanced.';
+  String get transcriptionDisabledHint => 'Turn on bookmark transcription in Settings, under Advanced.';
 
   @override
-  String get transcriptionNoModelDownloaded =>
-      'Download a transcription model in Settings first.';
+  String get transcriptionNoModelDownloaded => 'Download a transcription model in Settings first.';
 
   @override
-  String get transcriptionNotDownloadedBook =>
-      'Download this book first to transcribe its bookmarks.';
+  String get transcriptionNotDownloadedBook => 'Download this book first to transcribe its bookmarks.';
 
   @override
-  String get transcriptionNoMetadataMsg =>
-      'Can\'t locate this spot in the download. Try re-downloading the book.';
+  String get transcriptionNoMetadataMsg => 'Can\'t locate this spot in the download. Try re-downloading the book.';
 
   @override
-  String get transcriptionBusyMsg =>
-      'Already transcribing something. Give it a moment.';
+  String get transcriptionBusyMsg => 'Already transcribing something. Give it a moment.';
 
   @override
   String get transcriptionEmptyMsg => 'No speech was found at this spot.';
 
   @override
-  String get transcriptionFailedMsg =>
-      'Couldn\'t transcribe this spot. Please try again.';
+  String get transcriptionFailedMsg => 'Couldn\'t transcribe this spot. Please try again.';
 
   @override
   String get transcriptionPlaySnippet => 'Listen';
@@ -8737,12 +8278,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get transcriptionPauseSnippet => 'Pause';
 
   @override
-  String get transcriptionIntroBody =>
-      'This listens to the chosen amount of audio, starting just before the bookmark, and turns it into text on your device. Longer clips take longer, and transcription isn\'t 100% accurate. The text is saved into the bookmark\'s note when it\'s done, ready to fix up or share.';
+  String get transcriptionIntroBody => 'This listens to the chosen amount of audio, starting just before the bookmark, and turns it into text on your device. Longer clips take longer, and transcription isn\'t 100% accurate. The text is saved into the bookmark\'s note when it\'s done, ready to fix up or share.';
 
   @override
-  String get transcriptionUseEbookText =>
-      'Use the ebook\'s exact text when it can be matched';
+  String get transcriptionUseEbookText => 'Use the ebook\'s exact text when it can be matched';
 
   @override
   String get findInEbook => 'Find in ebook';
@@ -8763,31 +8302,25 @@ class AppLocalizationsDe extends AppLocalizations {
   String get findInAudiobook => 'Im Hörbuch finden';
 
   @override
-  String get findInAudiobookSearching =>
-      'Suche nach dieser Stelle im Hörbuch...';
+  String get findInAudiobookSearching => 'Suche nach dieser Stelle im Hörbuch...';
 
   @override
-  String get findInAudiobookStillSearching =>
-      'Still searching the audio for this spot...';
+  String get findInAudiobookStillSearching => 'Still searching the audio for this spot...';
 
   @override
-  String get findInAudiobookSearchingLong =>
-      'Long chapter, still searching. This can take a minute or two...';
+  String get findInAudiobookSearchingLong => 'Long chapter, still searching. This can take a minute or two...';
 
   @override
-  String get findInAudiobookNotFound =>
-      'Konnte diese Stelle nicht im Hörbuch finden.';
+  String get findInAudiobookNotFound => 'Konnte diese Stelle nicht im Hörbuch finden.';
 
   @override
-  String get transcriptionWhisperInfo =>
-      'Transkriptionen werden von Whisper erstellt. Einer Open-Source Spracherkennung. Alles lokal auf diesem Gerät.';
+  String get transcriptionWhisperInfo => 'Transkriptionen werden von Whisper erstellt. Einer Open-Source Spracherkennung. Alles lokal auf diesem Gerät.';
 
   @override
   String get transcriptionWhisperLearnMore => 'Mehr über Whisper erfahren';
 
   @override
-  String get findInAudiobookIntroBody =>
-      'This listens to the audiobook near where you\'re reading and matches it to this passage, all on your device. It can take up to a minute. If the spot can\'t be matched confidently, nothing moves.';
+  String get findInAudiobookIntroBody => 'This listens to the audiobook near where you\'re reading and matches it to this passage, all on your device. It can take up to a minute. If the spot can\'t be matched confidently, nothing moves.';
 
   @override
   String get findInAudiobookAfterLabel => 'When the spot is found';
@@ -8800,4 +8333,70 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get findInAudiobookPlaying => 'Playing this passage in the audiobook';
+
+  @override
+  String get readAlongServerUrlTitle => 'Read-along server';
+
+  @override
+  String get readAlongServerUrlHint => 'URL of your self-hosted transcription server (audiobook-server), e.g. http://192.168.1.5:8001';
+
+  @override
+  String get readAlongServerUrlSaved => 'Read-along server updated';
+
+  @override
+  String get readAlongServerRequired => 'No transcription server set';
+
+  @override
+  String get readAlongServerRequiredHint => 'Add your self-hosted transcription server URL to transcribe books and read along with the narration.';
+
+  @override
+  String get readAlongSetServer => 'Set server';
+
+  @override
+  String get readAlongTranscribeBook => 'Transcribe book';
+
+  @override
+  String get readAlongTranscribeChapter => 'Transcribe chapter';
+
+  @override
+  String get readAlongTranscribe => 'Transcribe';
+
+  @override
+  String get readAlongQueued => 'Queued';
+
+  @override
+  String get readAlongTranscribing => 'Transcribing';
+
+  @override
+  String get readAlongReady => 'Ready';
+
+  @override
+  String get readAlongFailed => 'Failed';
+
+  @override
+  String readAlongProcessingPercent(Object percent) {
+    return '$percent%';
+  }
+
+  @override
+  String readAlongDoneOfCount(Object count, Object done) {
+    return '$done of $count chapters transcribed';
+  }
+
+  @override
+  String get readAlongAllTranscribed => 'All chapters transcribed';
+
+  @override
+  String get readAlongNoChapters => 'This book has no chapters to transcribe.';
+
+  @override
+  String get readAlongAlreadyTranscribed => 'Already transcribed';
+
+  @override
+  String get readAlongTranscriptionStatus => 'Transcription';
+
+  @override
+  String readAlongTranscribedCount(Object count) {
+    return 'Transcribed: $count';
+  }
 }

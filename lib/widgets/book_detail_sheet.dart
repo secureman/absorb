@@ -34,6 +34,7 @@ import '../services/progress_sync_service.dart';
 import '../services/metadata_override_service.dart';
 import '../services/socket_service.dart';
 import '../services/scoped_prefs.dart';
+import '../services/readalong_api_client.dart';
 import '../main.dart' show rootNavigatorKey, colorSourceNotifier, useColorEverywhereNotifier, manualSeedNotifier, manualColorScheme;
 import '../screens/app_shell.dart';
 import '../screens/book_edit_screen.dart';
@@ -51,6 +52,8 @@ import 'stackable_sheet.dart';
 import 'ebook_router.dart';
 import '../utils/duration_format.dart';
 import '../utils/share_origin.dart';
+import 'readalong_config_sheet.dart';
+import 'readalong_status.dart';
 
 // ─── BOOK DETAIL BOTTOM SHEET ───────────────────────────────
 
@@ -263,7 +266,56 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     _liveRefreshDebounce?.cancel();
     _preview?.removeListener(_onPreviewChanged);
     _preview?.dispose();
+    // Release this book from the shared transcription polling loop (see the
+    // chapter sheet: whoever opened the sheet keeps polling while open).
+    if (_readAlongMonitorStarted) {
+      try {
+        ReadAlongApiClient().stopMonitoring(widget.itemId);
+      } catch (_) {}
+    }
     super.dispose();
+  }
+
+  /// Shared read-along status for this book lives in [ReadAlongApiClient];
+  /// the sheet only opts in (and out on dispose) of its polling loop.
+  bool _readAlongMonitorStarted = false;
+  void _maybeStartReadAlongMonitoring() {
+    if (_readAlongMonitorStarted) return;
+    final media = _item?['media'] as Map<String, dynamic>?;
+    final chapters = media?['chapters'] as List<dynamic>?;
+    if (chapters == null || chapters.isEmpty) return;
+    _readAlongMonitorStarted = true;
+    ReadAlongApiClient().startMonitoring(widget.itemId);
+  }
+
+  Future<void> _runBookTranscribeFlow(
+    BuildContext context,
+    AppLocalizations l,
+    int chapterCount,
+  ) async {
+    if (chapterCount == 0) {
+      showOverlayToast(context, l.readAlongNoChapters,
+          icon: Icons.graphic_eq_rounded);
+      return;
+    }
+    final client = ReadAlongApiClient();
+    final url = await client.getServerUrl();
+    if (!context.mounted) return;
+    if (url == null) {
+      await showReadAlongConfigSheet(context);
+      return;
+    }
+    final res = await client.transcribeBook(widget.itemId);
+    if (!context.mounted) return;
+    showOverlayToast(
+      context,
+      res?.anyEnqueued == true
+          ? l.readAlongQueued
+          : l.readAlongAlreadyTranscribed,
+      icon: res?.anyEnqueued == true
+          ? Icons.graphic_eq_rounded
+          : Icons.check_circle_outline_rounded,
+    );
   }
 
   // Live-refresh when this item changes on the server (web UI edit, scan,
@@ -308,6 +360,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
 
           setState(() { _item = finalItem; _isLoading = false; });
           _deriveCoverScheme();
+          _maybeStartReadAlongMonitoring();
 
           // Fetch Audible rating
           final media = finalItem['media'] as Map<String, dynamic>? ?? {};
@@ -366,6 +419,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         if (localItem != null && mounted) {
           setState(() { _item = localItem; _isLoading = false; });
           _deriveCoverScheme();
+          _maybeStartReadAlongMonitoring();
           return;
         }
         // Build a synthetic item from session-level fields (mediaMetadata,
@@ -384,6 +438,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
             _isLoading = false;
           });
           _deriveCoverScheme();
+          _maybeStartReadAlongMonitoring();
           return;
         }
       } catch (_) {}
@@ -977,6 +1032,14 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
           child: Row(children: [
             Text(l.chaptersCount(chapters.length), style: tt.titleSmall?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
             const Spacer(), Icon(_chaptersExpanded ? Icons.expand_less : Icons.expand_more, color: cs.onSurface.withValues(alpha: 0.3), size: 20)])),
+        // Read-along transcription status for the whole book. Tapping the
+        // action enqueues a server-side transcription of every chapter.
+        Padding(padding: const EdgeInsets.only(top: 8),
+          child: ReadAlongSummaryRow(
+            itemId: widget.itemId,
+            chapterCount: chapters.length,
+            onTranscribe: () => _runBookTranscribeFlow(context, l, chapters.length),
+          )),
         if (_chaptersExpanded) ...[const SizedBox(height: 8),
           ...chapters.asMap().entries.map((e) {
             final ch = e.value as Map<String, dynamic>;
@@ -984,6 +1047,8 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
               child: Row(children: [
                 SizedBox(width: 28, child: Text('${e.key + 1}', style: tt.labelSmall?.copyWith(color: cs.onSurface.withValues(alpha: 0.3)))),
                 Expanded(child: Text(ch['title'] as String? ?? l.chapterNumber(e.key + 1), maxLines: 1, overflow: TextOverflow.ellipsis, style: tt.bodySmall?.copyWith(color: cs.onSurface.withValues(alpha: 0.6)))),
+                ReadAlongStatusBadge(itemId: widget.itemId, chapterIndex: e.key),
+                const SizedBox(width: 6),
                 Text(formatHm((((ch['end'] as num?)?.toDouble() ?? 0) - ((ch['start'] as num?)?.toDouble() ?? 0)) / _displaySpeed), style: tt.labelSmall?.copyWith(color: cs.onSurface.withValues(alpha: 0.3))),
               ]));
           })]],
