@@ -17,8 +17,12 @@ import 'card_playback_controls.dart';
 import 'card_buttons.dart';
 import 'ebook_router.dart';
 import 'overlay_toast.dart';
+import 'readalong_view.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
+import 'package:flutter/services.dart';
 import '../services/ebook_cache.dart';
 import '../services/find_in_ebook.dart';
+import '../services/readalong_api_client.dart';
 import '../main.dart' show colorSourceNotifier, useColorEverywhereNotifier, manualSeedNotifier, manualColorScheme;
 
 // ─── Custom route: slide-up + fade ────────────────────────────
@@ -118,6 +122,22 @@ class _ExpandedCardState extends State<ExpandedCard> {
   // Our own route, captured for popUntil when modals are stacked above us
   Route<dynamic>? _ownRoute;
 
+  // ── Fullscreen read-along mode (ported from Transcriber) ────────────
+  // When the player flag flips on: hide system bars, hold a wakelock, show
+  // the transcript full-bleed. Back exits fullscreen first (PopScope in
+  // build); dispose always releases the wakelock as a safety net.
+  bool _lastFullscreenReader = false;
+  void _onFullscreenReaderChanged() {
+    final on = widget.player.fullscreenReader;
+    if (on == _lastFullscreenReader) return;
+    _lastFullscreenReader = on;
+    SystemChrome.setEnabledSystemUIMode(
+      on ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,
+    );
+    // ignore: discarded_futures
+    on ? WakelockPlus.enable() : WakelockPlus.disable();
+  }
+
   // Current item data (may change if a new book starts)
   late Map<String, dynamic> _item;
 
@@ -206,6 +226,8 @@ class _ExpandedCardState extends State<ExpandedCard> {
     _currentEpisodeId = widget.player.currentEpisodeId;
     _wasPlaying = widget.player.hasBook && _isActive;
     widget.player.addListener(_onPlayerChanged);
+    widget.player.addListener(_onFullscreenReaderChanged);
+    _lastFullscreenReader = widget.player.fullscreenReader;
     ChromecastService().addListener(_onCastChanged);
     PlayerSettings.settingsChanged.addListener(_reloadButtonOrder);
     _reloadButtonOrder();
@@ -298,6 +320,11 @@ class _ExpandedCardState extends State<ExpandedCard> {
     PlayerSettings.settingsChanged.removeListener(_reloadButtonOrder);
     if (!_isPopping) {
       widget.player.removeListener(_onPlayerChanged);
+      widget.player.removeListener(_onFullscreenReaderChanged);
+      // Safety net: a system-initiated pop skips the back-to-exit path, so
+      // never leave the display pinned on after leaving read-along.
+      // ignore: discarded_futures
+      WakelockPlus.disable();
       ChromecastService().removeListener(_onCastChanged);
       _chapterTrackSub?.cancel();
     }
@@ -333,6 +360,9 @@ class _ExpandedCardState extends State<ExpandedCard> {
     _isPopping = true;
     // Remove listeners immediately to prevent further callbacks during pop animation
     widget.player.removeListener(_onPlayerChanged);
+    widget.player.removeListener(_onFullscreenReaderChanged);
+    // ignore: discarded_futures
+    WakelockPlus.disable();
     ChromecastService().removeListener(_onCastChanged);
     _chapterTrackSub?.cancel();
     if (!mounted) return;
@@ -647,12 +677,113 @@ class _ExpandedCardState extends State<ExpandedCard> {
       bookProgress = progress;
     }
 
-    return GestureDetector(
+    final fullscreenReader = widget.player.fullscreenReader;
+    return PopScope(
+      // Android back exits fullscreen first instead of popping the player.
+      canPop: !fullscreenReader,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && fullscreenReader) {
+          widget.player.setFullscreenReader(false);
+        }
+      },
+      child: GestureDetector(
       onVerticalDragEnd: (details) {
+        if (fullscreenReader) return; // transcript owns vertical gestures
         final vy = details.primaryVelocity ?? 0;
         if (vy > 300) _dismissExpanded(); // swipe down to collapse
       },
-      child: Scaffold(
+      child: ListenableBuilder(
+        listenable: widget.player,
+        builder: (context, _) {
+          if (widget.player.fullscreenReader) {
+            return _buildFullscreenReader(context, cs, accent, l);
+          }
+          return _buildPlayerBody(
+            context, cs, tt, accent, isDark, l, lib, mediaHeaders, progress,
+            isFinished, chapterIdx, cast, totalChapters, showBookBar,
+            bookProgress,
+          );
+        },
+      ),
+      ),
+    );
+  }
+
+  Widget _buildFullscreenReader(
+    BuildContext context,
+    ColorScheme cs,
+    Color accent,
+    AppLocalizations l,
+  ) {
+    // Immersive read-along: transcript owns the screen, chrome hidden, a
+    // slim vertical chapter-progress strip docked left (tap/drag to seek),
+    // plus a single exit affordance top-right.
+    return Scaffold(
+      backgroundColor: cs.surface,
+      body: SafeArea(
+        top: false,
+        bottom: false,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Positioned.fill(child: ReadAlongView(player: widget.player)),
+            Positioned(
+              top: 8,
+              bottom: 8,
+              left: 6,
+              width: 26,
+              child: _FullscreenChapterStrip(
+                player: widget.player,
+                accent: accent,
+              ),
+            ),
+            Positioned(
+              top: MediaQuery.paddingOf(context).top + 8,
+              right: 12,
+              child: Material(
+                color: cs.surface.withValues(alpha: 0.75),
+                shape: const CircleBorder(),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () => widget.player.setFullscreenReader(false),
+                  child: Tooltip(
+                    message: l.readAlongExitFullscreen,
+                    child: Padding(
+                      padding: const EdgeInsets.all(10),
+                      child: Icon(
+                        Icons.fullscreen_exit_rounded,
+                        size: 20,
+                        color: cs.onSurface,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPlayerBody(
+    BuildContext context,
+    ColorScheme cs,
+    TextTheme tt,
+    Color accent,
+    bool isDark,
+    AppLocalizations l,
+    LibraryProvider lib,
+    Map<String, String> mediaHeaders,
+    double progress,
+    bool isFinished,
+    int chapterIdx,
+    ChromecastService cast,
+    int totalChapters,
+    bool showBookBar,
+    double bookProgress,
+  ) {
+    return Scaffold(
       backgroundColor: cs.surface,
       body: Stack(
               fit: StackFit.expand,
@@ -911,6 +1042,22 @@ class _ExpandedCardState extends State<ExpandedCard> {
                           ),
                         );
 
+                    // Read-along entry point: only for the active item when
+                    // it has chapters. Loads the chapter transcript (cheap
+                    // no-op without a configured server) and opens the
+                    // fullscreen reader; the reader itself surfaces the
+                    // transcribe/configure CTA when there is no VTT yet.
+                    final readAlongAction = (_isActive && _chapters.isNotEmpty)
+                        ? Padding(
+                            padding:
+                                const EdgeInsets.symmetric(horizontal: 20),
+                            child: _ReadAlongEntryButton(
+                              player: widget.player,
+                              accent: accent,
+                            ),
+                          )
+                        : const SizedBox.shrink();
+
                     final chapterScrubber = Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 20),
                         child: CardDualProgressBar(player: widget.player, accent: accent, isActive: _isActive, staticProgress: (_isPodcastEpisode && _chapters.isEmpty) ? 0.0 : progress, staticDuration: (_isPodcastEpisode && _chapters.isEmpty) ? widget.player.totalDuration : _effectiveDuration, chapters: _chapters, showBookBar: false, showChapterBar: true, chapterName: (_isPodcastEpisode && _chapters.isEmpty) ? (widget.player.currentEpisodeTitle ?? widget.player.currentTitle ?? _title) : (_episodeId != null && !_isActive ? (_recentEpisode?['title'] as String? ?? _title) : (_chapters.isEmpty ? _title : _chapterName(chapterIdx))), chapterIndex: chapterIdx, totalChapters: totalChapters, itemId: _itemId),
@@ -996,6 +1143,7 @@ class _ExpandedCardState extends State<ExpandedCard> {
                               if (showBookBar) bookProgressBar,
                               if (showBookBar) SizedBox(height: compact ? 4 : 16),
                               chapterScrubber,
+                              readAlongAction,
                               controlsAndButtons,
                             ],
                           )),
@@ -1014,6 +1162,7 @@ class _ExpandedCardState extends State<ExpandedCard> {
                         Expanded(child: coverArea),
                         SizedBox(height: compact ? 6 : 12),
                         chapterScrubber,
+                        readAlongAction,
                         controlsAndButtons,
                       ],
                     );
@@ -1021,7 +1170,6 @@ class _ExpandedCardState extends State<ExpandedCard> {
                 ),
               ],
             ),
-    ),
     );
   }
 
@@ -1255,3 +1403,241 @@ class _ExpandedCardState extends State<ExpandedCard> {
   void _showMoreMenu(BuildContext context, Color accent, TextTheme tt) => _makeActions().showMoreMenu(accent, tt);
 }
 
+
+// ─── READ-ALONG ENTRY BUTTON (expanded card) ────────────────────────
+//
+// Text button under the chapter scrubber that opens the fullscreen
+// read-along reader. Shows a live status dot (green = this chapter has a
+// transcript, amber = transcribing, dim = not started) from the shared
+// ReadAlongApiClient cache + the player's own VTT state.
+class _ReadAlongEntryButton extends StatelessWidget {
+  const _ReadAlongEntryButton({required this.player, required this.accent});
+
+  final AudioPlayerService player;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    return ListenableBuilder(
+      listenable: Listenable.merge([player, ReadAlongApiClient()]),
+      builder: (context, _) {
+        final idx = player.currentChapterIndex;
+        final statuses = player.currentItemId == null
+            ? null
+            : ReadAlongApiClient().statusFor(player.currentItemId!);
+        ReadAlongChapterStatus? chapterStatus;
+        if (idx != null && statuses != null) {
+          for (final s in statuses) {
+            if (s.chapterIndex == idx) {
+              chapterStatus = s;
+              break;
+            }
+          }
+        }
+        final hasVtt = player.hasVtt;
+        final dot = chapterStatus == null && !hasVtt
+            ? null
+            : Container(
+                width: 7,
+                height: 7,
+                decoration: BoxDecoration(
+                  color: hasVtt || chapterStatus?.isDone == true
+                      ? Colors.green
+                      : Colors.amber,
+                  shape: BoxShape.circle,
+                ),
+              );
+        return Center(
+          child: TextButton.icon(
+            onPressed: () {
+              player.loadVttForCurrentChapter();
+              player.setFullscreenReader(true);
+            },
+            icon: const Icon(Icons.menu_book_rounded, size: 17),
+            label: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(l.readAlongStartReadAlong),
+                if (dot != null) ...[
+                  const SizedBox(width: 6),
+                  dot,
+                ],
+              ],
+            ),
+            style: TextButton.styleFrom(
+              foregroundColor: accent,
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              textStyle:
+                  const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+// ─── FULLSCREEN CHAPTER PROGRESS STRIP ──────────────────────────────
+//
+// Ported from Transcriber's `_FullscreenProgressStrip` (+ painter): a slim
+// vertical chapter-progress rail docked to the left edge of the fullscreen
+// reader. Tap/drag anywhere on it to seek within the chapter. The playhead
+// core rides the fill tip and reaches the strip's end exactly when the
+// chapter ends.
+class _FullscreenChapterStrip extends StatelessWidget {
+  const _FullscreenChapterStrip({required this.player, required this.accent});
+
+  final AudioPlayerService player;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: player,
+      builder: (context, _) {
+        final chapterDurMs =
+            ((player.currentChapterEnd - player.currentChapterStart) * 1000)
+                .round();
+        final posMs = player.chapterPosition.inMilliseconds;
+        final progress = chapterDurMs <= 0
+            ? 0.0
+            : (posMs / chapterDurMs).clamp(0.0, 1.0);
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final trackHeight = constraints.maxHeight;
+
+            void seekFrom(Offset local) {
+              if (trackHeight <= 0 || chapterDurMs <= 0) return;
+              final frac =
+                  (local.dy / trackHeight).clamp(0.0, 1.0).toDouble();
+              final chapterStartMs =
+                  (player.currentChapterStart * 1000).round();
+              player.seekTo(Duration(
+                  milliseconds:
+                      chapterStartMs + (chapterDurMs * frac).round()));
+            }
+
+            return Semantics(
+              label: AppLocalizations.of(context)!.readAlongChapterProgress,
+              value: '${(progress * 100).round()}%',
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapDown: (d) => seekFrom(d.localPosition),
+                onVerticalDragStart: (d) => seekFrom(d.localPosition),
+                onVerticalDragUpdate: (d) => seekFrom(d.localPosition),
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(end: progress),
+                  duration: const Duration(milliseconds: 600),
+                  curve: Curves.easeOutSine,
+                  builder: (context, value, _) => CustomPaint(
+                    painter: _ReadAlongStripPainter(
+                      progress: value.clamp(0.0, 1.0).toDouble(),
+                      accent: accent,
+                      track: Theme.of(context)
+                          .colorScheme
+                          .onSurface
+                          .withValues(alpha: 0.18),
+                      isDark:
+                          Theme.of(context).brightness == Brightness.dark,
+                    ),
+                    child: const SizedBox.expand(),
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class _ReadAlongStripPainter extends CustomPainter {
+  _ReadAlongStripPainter({
+    required this.progress,
+    required this.accent,
+    required this.track,
+    required this.isDark,
+  });
+
+  final double progress;
+  final Color accent;
+  final Color track;
+  final bool isDark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.height <= 0) return;
+    final centerX = size.width / 2;
+    const width = 3.0;
+    const radius = Radius.circular(1.5);
+
+    final rail = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: Offset(centerX, size.height / 2),
+        width: width,
+        height: size.height,
+      ),
+      radius,
+    );
+    canvas.drawRRect(rail, Paint()..color = track);
+
+    final fillH =
+        (size.height * progress).clamp(0.0, size.height).toDouble();
+    if (fillH <= 0) return;
+    final lit = RRect.fromRectAndRadius(
+      Rect.fromLTWH(centerX - width / 2, 0, width, fillH),
+      radius,
+    );
+    final coreColor = isDark ? accent.withValues(alpha: 0.95) : accent;
+    canvas.drawRRect(
+      lit,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          stops: const [0.0, 0.35, 1.0],
+          colors: [
+            accent.withValues(alpha: isDark ? 0.30 : 0.55),
+            accent.withValues(alpha: isDark ? 0.55 : 0.80),
+            coreColor,
+          ],
+        ).createShader(lit.outerRect),
+    );
+
+    // Bright core anchored at the fill tip (the playhead).
+    final playheadY = fillH;
+    const glowH = 26.0;
+    if (playheadY > 0 && playheadY < size.height) {
+      final coreTop = (playheadY - glowH).clamp(0.0, size.height).toDouble();
+      final core = RRect.fromRectAndRadius(
+        Rect.fromLTWH(centerX - width / 2 - 0.5, coreTop, width + 1.0,
+            playheadY - coreTop),
+        radius,
+      );
+      canvas.drawRRect(
+        core,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              coreColor.withValues(alpha: 0.0),
+              coreColor.withValues(alpha: 0.45),
+            ],
+          ).createShader(core.outerRect),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ReadAlongStripPainter old) =>
+      progress != old.progress ||
+      accent != old.accent ||
+      track != old.track ||
+      isDark != old.isDark;
+}

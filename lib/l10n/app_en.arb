@@ -4904,5 +4904,21 @@
   "readAlongNoChapters": "This book has no chapters to transcribe.",
   "readAlongAlreadyTranscribed": "Already transcribed",
   "readAlongTranscriptionStatus": "Transcription",
-  "readAlongTranscribedCount": "Transcribed: {count}"
+  "readAlongTranscribedCount": "Transcribed: {count}",
+  "readAlongReadingNow": "Reading",
+  "readAlongViewTitle": "Transcript",
+  "readAlongEmptyTitle": "This chapter hasn't been transcribed yet",
+  "readAlongTranscribingNow": "Transcribing...",
+  "readAlongTranscribeNow": "TRANSCRIBE NOW",
+  "readAlongRetry": "Retry",
+  "readAlongResyncTip": "Jump back to the playhead",
+  "readAlongNoTranscriptYet": "No transcript for this chapter yet",
+  "readAlongStartReadAlong": "Read along",
+  "readAlongExitFullscreen": "Exit fullscreen",
+  "readAlongEnterFullscreen": "Fullscreen reading",
+  "readAlongLoadingTranscript": "Loading transcript...",
+  "readAlongTranscriptionError": "Couldn't load the transcript.",
+  "readAlongConfigureServerAction": "Set transcription server",
+  "readAlongCachedBanner": "Server offline - showing saved transcript",
+  "readAlongChapterProgress": "Chapter progress"
 }

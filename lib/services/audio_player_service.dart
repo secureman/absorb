@@ -20,6 +20,9 @@ import 'external_audio_output_types.dart';
 import 'android_auto_service.dart';
 import 'chromecast_service.dart';
 import 'chapter_lookup.dart';
+import 'readalong_api_client.dart';
+import '../models/vtt_cue.dart';
+import '../utils/vtt_parser.dart';
 import 'cold_start_play_policy.dart';
 import 'playback_error_policy.dart';
 import 'player_settings.dart';
@@ -29,6 +32,9 @@ import 'bookmark_service.dart';
 import 'review_service.dart';
 import '../utils/episode_key.dart';
 export 'player_settings.dart';
+
+/// Load state of the read-along transcript for the chapter the playhead is in.
+enum VttReadAlongStatus { loading, ready, notFound, transcribing, error }
 
 String playbackDownloadKey(String itemId, String? episodeId) =>
     episodeKeyFor(itemId, episodeId);
@@ -1572,6 +1578,235 @@ class AudioPlayerService extends ChangeNotifier {
   double get currentChapterStart => _currentChapterStart;
   double get currentChapterEnd => _currentChapterEnd;
 
+  // ── Read-along transcript state (server-side, per chapter) ──────────
+  // The book is played whole by just_audio, but the transcription server
+  // stores one VTT per ABS chapter. So cue timestamps are chapter-relative
+  // while [position] is book-absolute: every lookup subtracts
+  // [_currentChapterStart], and a chapter change swaps the loaded VTT.
+  //
+  // Deliberately named readAlong* throughout: the on-device Whisper
+  // bookmark transcriber (TranscriptionService) is a different feature.
+  VttReadAlongStatus _vttStatus = VttReadAlongStatus.loading;
+  VttReadAlongStatus get vttStatus => _vttStatus;
+  List<VttCue> _cues = const [];
+  List<VttCue> get cues => _cues;
+  List<VttWordRef> _flatWords = const [];
+  List<VttWordRef> get flatWords => _flatWords;
+  int? _currentCueIndex;
+  int? get currentCueIndex => _currentCueIndex;
+  int? _currentWordIndex;
+  int? get currentWordIndex => _currentWordIndex;
+  double _transcribeProgress = 0;
+  double get transcribeProgress => _transcribeProgress;
+  String? _vttKey; // "$itemId:$chapterIndex" the loaded cues belong to
+  Timer? _vttPollTimer;
+  int _vttLoadGeneration = 0;
+
+  bool get hasVtt => _vttStatus == VttReadAlongStatus.ready && _cues.isNotEmpty;
+
+  /// Fullscreen read-along mode: the player chrome hides and the transcript
+  /// owns the screen (see ReadAlongView + expanded card). Session-only —
+  /// deliberately never persisted.
+  bool _fullscreenReader = false;
+  bool get fullscreenReader => _fullscreenReader;
+  void setFullscreenReader(bool on) {
+    if (_fullscreenReader == on) return;
+    _fullscreenReader = on;
+    notifyListeners();
+  }
+
+  /// Chapter index (into [_chapters]) holding book position [posSeconds].
+  /// Chapterless books and gaps outside the chapter span return null.
+  int? chapterIndexAt(double posSeconds) {
+    if (_chapters.isEmpty) return null;
+    return ChapterLookup.indexAt(_chapters, posSeconds, _totalDuration) ??
+        ChapterLookup.indexAtWithGrace(_chapters, posSeconds, _totalDuration);
+  }
+
+  /// Current chapter index for the live playhead, or null when it cannot be
+  /// resolved (no book, no chapters, position outside their span).
+  int? get currentChapterIndex {
+    final id = _currentItemId;
+    if (id == null) return null;
+    return chapterIndexAt(position.inMilliseconds / 1000.0);
+  }
+
+  /// Chapter-relative playhead used for VTT lookups
+  /// (cue timestamps start at 00:00 per chapter on the server).
+  Duration get chapterPosition {
+    final pos = position;
+    final relMs =
+        (pos.inMilliseconds - (_currentChapterStart * 1000).round())
+            .clamp(0, pos.inMilliseconds);
+    return Duration(milliseconds: relMs);
+  }
+
+  /// (Re)load the transcript for whatever chapter the playhead is in.
+  /// No-op without a configured read-along server. `force` bypasses the
+  /// same-chapter fast path (used by the reader's retry button).
+  Future<void> loadVttForCurrentChapter({bool force = false}) async {
+    final id = _currentItemId;
+    if (id == null || _chapters.isEmpty) {
+      _setVttState(VttReadAlongStatus.notFound);
+      return;
+    }
+    final idx = currentChapterIndex;
+    if (idx == null) {
+      _setVttState(VttReadAlongStatus.notFound);
+      return;
+    }
+    final key = '$id:$idx';
+    if (!force && key == _vttKey &&
+        (_vttStatus == VttReadAlongStatus.ready ||
+            _vttStatus == VttReadAlongStatus.transcribing)) {
+      return;
+    }
+    await _loadVttFor(id, idx, key);
+  }
+
+  Future<void> _loadVttFor(String id, int idx, String key) async {
+    final generation = ++_vttLoadGeneration;
+    _vttKey = key;
+    _vttPollTimer?.cancel();
+    _vttPollTimer = null;
+    final client = ReadAlongApiClient();
+    if (await client.getServerUrl() == null) {
+      if (generation != _vttLoadGeneration) return;
+      _setVttState(VttReadAlongStatus.notFound);
+      return;
+    }
+    _setVttState(VttReadAlongStatus.loading);
+    await _fetchVttOnce(client, id, idx, key, generation);
+  }
+
+  Future<void> _fetchVttOnce(
+    ReadAlongApiClient client,
+    String id,
+    int idx,
+    String key,
+    int generation,
+  ) async {
+    final res = await client.fetchVtt(id, idx);
+    // A newer chapter/item load superseded this fetch — drop the result.
+    if (generation != _vttLoadGeneration || _vttKey != key) return;
+    if (res.isReady && res.vtt != null) {
+      final cues = VttParser.parse(res.vtt!);
+      _cues = cues;
+      _flatWords = VttParser.flattenWords(cues);
+      _transcribeProgress = 0;
+      _vttStatus = cues.isEmpty
+          ? VttReadAlongStatus.error
+          : VttReadAlongStatus.ready;
+      _syncVttWord();
+      notifyListeners();
+      return;
+    }
+    if (res.isProcessing) {
+      _cues = const [];
+      _flatWords = const [];
+      _currentCueIndex = null;
+      _currentWordIndex = null;
+      _transcribeProgress = res.progress.clamp(0.0, 1.0);
+      _vttStatus = VttReadAlongStatus.transcribing;
+      notifyListeners();
+      // Keep polling the VTT endpoint while the job runs; the per-book
+      // status refresh is driven by the shared ReadAlongApiClient loop
+      // (started by transcribe or by the visible sheets).
+      _vttPollTimer?.cancel();
+      _vttPollTimer = Timer(const Duration(seconds: 3), () {
+        if (_vttLoadGeneration != generation || _vttKey != key) return;
+        if (_currentItemId != id || currentChapterIndex != idx) return;
+        unawaited(_fetchVttOnce(client, id, idx, key, generation));
+      });
+      return;
+    }
+    // 404 (never queued) and hard failures both surface as notFound/error
+    // so the reader can offer the transcribe CTA instead of spinning.
+    _cues = const [];
+    _flatWords = const [];
+    _currentCueIndex = null;
+    _currentWordIndex = null;
+    _transcribeProgress = 0;
+    _setVttState(
+      res.isNotFound
+          ? VttReadAlongStatus.notFound
+          : VttReadAlongStatus.error,
+    );
+  }
+
+  void _setVttState(VttReadAlongStatus status) {
+    if (_vttStatus == status) return;
+    _vttStatus = status;
+    notifyListeners();
+  }
+
+  /// Ask the server to transcribe the chapter the playhead is in, then
+  /// follow the job through its VTT fetch (transcribing state).
+  Future<bool> transcribeCurrentChapter() async {
+    final id = _currentItemId;
+    final idx = currentChapterIndex;
+    if (id == null || idx == null) return false;
+    final client = ReadAlongApiClient();
+    if (await client.getServerUrl() == null) return false;
+    final res = await client.transcribeChapter(id, idx);
+    if (res == null) return false;
+    unawaited(loadVttForCurrentChapter(force: true));
+    return true;
+  }
+
+  /// Seek to a chapter-relative timestamp (e.g. a tapped VTT word).
+  Future<void> seekToChapterPosition(Duration chapterTs) async {
+    final targetMs = (_currentChapterStart * 1000).round() +
+        chapterTs.inMilliseconds;
+    if (targetMs < 0) return;
+    await seekTo(Duration(milliseconds: targetMs));
+  }
+
+  /// Recompute the highlighted cue/word from the live playhead. Called on
+  /// every position tick; only notifies when the highlight actually moves.
+  void _syncVttWord() {
+    if (_flatWords.isEmpty) {
+      if (_currentCueIndex != null || _currentWordIndex != null) {
+        _currentCueIndex = null;
+        _currentWordIndex = null;
+        notifyListeners();
+      }
+      return;
+    }
+    final word = VttParser.findWordAt(chapterPosition, _flatWords);
+    if (word == null) {
+      if (_currentCueIndex != null) {
+        _currentCueIndex = null;
+        _currentWordIndex = null;
+        notifyListeners();
+      }
+      return;
+    }
+    if (word.cueIndex != _currentCueIndex ||
+        word.wordIndex != _currentWordIndex) {
+      _currentCueIndex = word.cueIndex;
+      _currentWordIndex = word.wordIndex;
+      notifyListeners();
+    }
+  }
+
+  /// Drop loaded cues when the item changes so a stale transcript can never
+  /// flash under a new book. The matching [loadVttForCurrentChapter] call
+  /// (or the reader opening) repopulates for the new item.
+  void _resetReadAlongForNewItem() {
+    _vttLoadGeneration++;
+    _vttPollTimer?.cancel();
+    _vttPollTimer = null;
+    _vttKey = null;
+    _cues = const [];
+    _flatWords = const [];
+    _currentCueIndex = null;
+    _currentWordIndex = null;
+    _transcribeProgress = 0;
+    _vttStatus = VttReadAlongStatus.loading;
+    if (_fullscreenReader) _fullscreenReader = false;
+  }
+
   void _onSettingsChanged() {
     PlayerSettings.getNotificationChapterProgress().then((v) {
       if (v == _notifChapterMode) return;
@@ -2108,6 +2343,7 @@ class AudioPlayerService extends ChangeNotifier {
     _playbackSessionId = null;
     final startS = (next['startS'] as num?)?.toDouble() ?? 0;
     _lastKnownPositionSec = startS;
+    _resetReadAlongForNewItem();
     final newKey = _currentEpisodeId != null
         ? '$_currentItemId-$_currentEpisodeId'
         : _currentItemId;
@@ -3492,6 +3728,7 @@ class AudioPlayerService extends ChangeNotifier {
 
     _isLoadingNewItem = true;
     _api = api;
+    _resetReadAlongForNewItem();
     _currentItemId = itemId;
     _currentEpisodeId = episodeId;
     _currentLibraryId = libraryId;
@@ -5600,6 +5837,10 @@ class AudioPlayerService extends ChangeNotifier {
         }
         if (posSec > 0) _lastKnownPositionSec = posSec;
 
+        // Read-along: track the current cue/word against the playhead — only
+        // notifies when the highlight actually moves (cheap binary search).
+        _syncVttWord();
+
         _maybePreloadNextBook();
 
         // On iOS in background, fire the cross-book transition just before the
@@ -5710,6 +5951,9 @@ class AudioPlayerService extends ChangeNotifier {
             _lastNotifiedChapterIndex = chapterIdx;
             _currentChapterStart = chapterStart;
             _currentChapterEnd = chapterEnd;
+            // Read-along: the VTT is per-chapter, so a boundary crossing swaps
+            // the loaded transcript (a no-op without a configured server).
+            unawaited(loadVttForCurrentChapter());
             _pushMediaItem(
               _currentItemId!,
               _currentTitle ?? '',
@@ -7051,6 +7295,8 @@ class AudioPlayerService extends ChangeNotifier {
     if (_player != null && !_player!.playing) _seekedWhilePaused = true;
     final from = position;
     await _seekAbsolute(pos.inMilliseconds / 1000.0);
+    // Read-along: a seek (even while paused) moves the highlight.
+    _syncVttWord();
     _logEvent(
       logAs,
       detail: logDetail ?? '${_formatPos(from)} → ${_formatPos(pos)}',
