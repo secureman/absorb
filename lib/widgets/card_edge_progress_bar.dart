@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../services/audio_player_service.dart';
 import '../services/chromecast_service.dart';
+import '../services/readalong_api_client.dart';
+import 'card_progress_bar.dart'
+    show ChapterTranscriptionSegment, chapterTranscriptionSegments;
 
 // ─── EDGE PROGRESS BAR (thin strip at card top) ───────────────────────
 //
@@ -342,14 +345,15 @@ class _CardEdgeProgressBarState extends State<CardEdgeProgressBar>
                   left: 0,
                   right: 0,
                   height: barHeight,
-                  child: CustomPaint(
-                    painter: EdgeProgressPainter(
-                      progress: displayProgress,
-                      accent: widget.accent,
-                      expandProgress: expandT,
-                      isDragging: _dragValue != null,
-                      trackBackground: cs.onSurface.withValues(alpha: 0.08),
-                    ),
+                  child: _EdgeBarWithTranscriptionOverlay(
+                    itemId: widget.itemId,
+                    chapters: widget.chapters,
+                    totalDuration: totalDur,
+                    progress: displayProgress,
+                    accent: widget.accent,
+                    expandProgress: expandT,
+                    isDragging: _dragValue != null,
+                    trackBackground: cs.onSurface.withValues(alpha: 0.08),
                   ),
                 ),
                 // Time labels (fade in when expanded)
@@ -508,4 +512,115 @@ class EdgeProgressPainter extends CustomPainter {
       expandProgress != old.expandProgress ||
       isDragging != old.isDragging ||
       accent != old.accent;
+}
+
+// ─── EDGE BAR TRANSCRIPTION OVERLAY ────────────────────────────────
+//
+// The edge bar has no list context of its own: this wrapper listens to the
+// shared ReadAlongApiClient cache and paints per-chapter transcription
+// spans (green = done, amber = processing/queued) behind the progress fill.
+// The spans cover the full bar height so both the thin collapsed strip and
+// the expanded scrubber height show chapter ranges.
+class _EdgeBarWithTranscriptionOverlay extends StatelessWidget {
+  const _EdgeBarWithTranscriptionOverlay({
+    required this.itemId,
+    required this.chapters,
+    required this.totalDuration,
+    required this.progress,
+    required this.accent,
+    required this.expandProgress,
+    required this.isDragging,
+    required this.trackBackground,
+  });
+
+  final String? itemId;
+  final List<dynamic> chapters;
+  final double totalDuration;
+  final double progress;
+  final Color accent;
+  final double expandProgress;
+  final bool isDragging;
+  final Color trackBackground;
+
+  @override
+  Widget build(BuildContext context) {
+    final id = itemId;
+    if (id == null || chapters.isEmpty) {
+      return CustomPaint(
+        painter: EdgeProgressPainter(
+          progress: progress,
+          accent: accent,
+          expandProgress: expandProgress,
+          isDragging: isDragging,
+          trackBackground: trackBackground,
+        ),
+      );
+    }
+    return ListenableBuilder(
+      listenable: ReadAlongApiClient(),
+      builder: (_, __) {
+        final segments = chapterTranscriptionSegments(
+          chapters,
+          totalDuration,
+          ReadAlongApiClient().statusFor(id),
+        );
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            if (segments != null)
+              CustomPaint(
+                painter: _EdgeTranscriptionSpansPainter(segments: segments),
+              ),
+            CustomPaint(
+              painter: EdgeProgressPainter(
+                progress: progress,
+                accent: accent,
+                expandProgress: expandProgress,
+                isDragging: isDragging,
+                trackBackground: trackBackground,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Paints done/active chapter spans clipped to the edge bar's track shape.
+class _EdgeTranscriptionSpansPainter extends CustomPainter {
+  final List<ChapterTranscriptionSegment> segments;
+
+  _EdgeTranscriptionSpansPainter({required this.segments});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (segments.isEmpty || size.width <= 0 || size.height <= 0) return;
+    final r = size.height / 2;
+    final track =
+        RRect.fromLTRBR(0, 0, size.width, size.height, Radius.circular(r));
+    for (final colored in [false, true]) {
+      for (final seg in segments) {
+        if (seg.active != colored) continue;
+        final l = (seg.startFrac * size.width).clamp(0.0, size.width);
+        final w = (seg.endFrac * size.width).clamp(0.0, size.width);
+        // Amber keeps the same minimum width as the CustomPaint fill; done
+        // spans can go thinner because they're informational only.
+        if (w - l < 1.5) continue;
+        canvas.save();
+        canvas.clipRRect(track);
+        canvas.drawRect(
+          Rect.fromLTRB(l, 0, w, size.height),
+          Paint()
+            ..color = (seg.done ? Colors.green : Colors.amber)
+                .withValues(alpha: seg.done ? 0.28 : 0.50),
+        );
+        canvas.restore();
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _EdgeTranscriptionSpansPainter old) =>
+      old.segments.length != segments.length;
 }

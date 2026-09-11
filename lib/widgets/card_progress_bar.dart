@@ -5,7 +5,168 @@ import '../l10n/app_localizations.dart';
 import '../services/audio_player_service.dart';
 import '../services/chapter_lookup.dart';
 import '../services/chromecast_service.dart';
+import '../services/readalong_api_client.dart';
 import 'absorb_slider.dart';
+
+// ─── CHAPTER TRANSCRIPTION SEGMENTS ─────────────────
+//
+// Shared helper that turns the raw chapter list (start/end in whole-book
+// seconds) + the shared ReadAlongApiClient status cache into paintable
+// segments. Both progress bar variants consume it so the overlay colors
+// stay identical everywhere: green = transcribed, amber = queued/processing,
+// transparent = not started.
+class ChapterTranscriptionSegment {
+  const ChapterTranscriptionSegment({
+    required this.startFrac,
+    required this.endFrac,
+    required this.done,
+    required this.active,
+  });
+  final double startFrac;
+  final double endFrac;
+  final bool done;
+  final bool active;
+}
+
+List<ChapterTranscriptionSegment>? chapterTranscriptionSegments(
+  List<dynamic> chapters,
+  double totalDuration,
+  List<ReadAlongChapterStatus>? statuses,
+) {
+  if (chapters.isEmpty || totalDuration <= 0 || statuses == null || statuses.isEmpty) {
+    return null;
+  }
+  final byIndex = <int, ReadAlongChapterStatus>{};
+  for (final s in statuses) {
+    byIndex[s.chapterIndex] = s;
+  }
+  final out = <ChapterTranscriptionSegment>[];
+  for (int i = 0; i < chapters.length; i++) {
+    final m = chapters[i] as Map<String, dynamic>;
+    final status = byIndex[i];
+    if (status == null || (!status.isDone && !status.isActive)) continue;
+    final s = ((m['start'] as num?)?.toDouble() ?? 0).clamp(0.0, totalDuration);
+    final e = ((m['end'] as num?)?.toDouble() ?? totalDuration).clamp(0.0, totalDuration);
+    if (e <= s) continue;
+    out.add(ChapterTranscriptionSegment(
+      startFrac: (s / totalDuration).clamp(0.0, 1.0),
+      endFrac: (e / totalDuration).clamp(0.0, 1.0),
+      done: status.isDone,
+      active: status.isActive,
+    ));
+  }
+  return out.isEmpty ? null : out;
+}
+
+// ─── TRANSCRIPTION OVERLAY PAINTER (book-scale bars) ─────────
+//
+// Paints per-chapter transcription status as dim/amber/green spans beneath
+// the playback fill. Only covers chapter ranges that have server state;
+// "not started" chapters leave the original track untouched. Drawn full bar
+// height behind the fill so it reads as a background track, never fighting
+// the scrubber.
+class ChapterTranscriptionOverlayPainter extends CustomPainter {
+  final List<ChapterTranscriptionSegment> segments;
+  final double radius;
+
+  ChapterTranscriptionOverlayPainter({required this.segments, this.radius = 3});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (segments.isEmpty || size.width <= 0 || size.height <= 0) return;
+    final rect = RRect.fromLTRBR(
+      0, 0, size.width, size.height,
+      Radius.circular(radius.clamp(0.0, size.height / 2)),
+    );
+    // Green first (done), then amber (active) so in-flight spans draw above
+    // any overlapping done range and never get buried.
+    for (final colored in [false, true]) {
+      for (final seg in segments) {
+        if (seg.active != colored) continue;
+        final l = (seg.startFrac * size.width).clamp(0.0, size.width);
+        final r = (seg.endFrac * size.width).clamp(0.0, size.width);
+        if (r - l < 1.5) continue;
+        canvas.save();
+        canvas.clipRRect(rect);
+        canvas.drawRect(
+          Rect.fromLTRB(l, 0, r, size.height),
+          Paint()
+            ..color = (seg.done ? Colors.green : Colors.amber)
+                .withValues(alpha: seg.done ? 0.30 : 0.45),
+        );
+        canvas.restore();
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant ChapterTranscriptionOverlayPainter old) =>
+      old.segments.length != segments.length ||
+      !_sameSegments(old.segments, segments);
+
+  static bool _sameSegments(
+    List<ChapterTranscriptionSegment> a,
+    List<ChapterTranscriptionSegment> b,
+  ) {
+    if (a.length != b.length) return false;
+    for (int i = 0; i < a.length; i++) {
+      if (a[i].startFrac != b[i].startFrac ||
+          a[i].endFrac != b[i].endFrac ||
+          a[i].done != b[i].done ||
+          a[i].active != b[i].active) {
+        return false;
+      }
+    }
+    return true;
+  }
+}
+
+// ─── TRANSCRIPTION TRACK WIDGET (book-scale bars) ────────────
+//
+// Thin strip rendered just above a bar's fill that listens to the shared
+// ReadAlongApiClient cache and repaints live while chapters transcribe.
+// Returns [SizedBox.shrink] when there is nothing to show so callers can
+// drop it straight into their layout unconditionally.
+class ChapterTranscriptionTrack extends StatelessWidget {
+  const ChapterTranscriptionTrack({
+    super.key,
+    required this.itemId,
+    required this.chapters,
+    required this.totalDuration,
+    this.height = 3,
+  });
+
+  final String? itemId;
+  final List<dynamic> chapters;
+  final double totalDuration;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final id = itemId;
+    if (id == null) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: ReadAlongApiClient(),
+      builder: (_, __) {
+        final segments = chapterTranscriptionSegments(
+          chapters,
+          totalDuration,
+          ReadAlongApiClient().statusFor(id),
+        );
+        if (segments == null) return const SizedBox.shrink();
+        return SizedBox(
+          height: height,
+          child: CustomPaint(
+            painter: ChapterTranscriptionOverlayPainter(
+              segments: segments,
+              radius: height / 2,
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
 
 // ─── DUAL PROGRESS BAR (card version) ───────────────────────
 
@@ -354,7 +515,18 @@ class _CardDualProgressBarState extends State<CardDualProgressBar> with WidgetsB
                   onHorizontalDragUpdate: active ? (d) { _bookScrubSpeed = _scrubScale((d.localPosition.dy - _bookDragStartDy).abs()); setState(() => _bookDragValue = ((_bookDragValue ?? bookProgress) + d.delta.dx / w * _bookScrubSpeed).clamp(0.0, 1.0)); } : null,
                   onHorizontalDragEnd: active ? (_) { if (_bookDragValue != null) { final seekMs = (_bookDragValue! * totalDur * 1000).round(); _doSeek(seekMs); } setState(() => _bookDragValue = null); } : null,
                   onTapUp: active ? (d) { final v = (d.localPosition.dx / w).clamp(0.0, 1.0); final seekMs = (v * totalDur * 1000).round(); _doSeek(seekMs); } : null,
-                  child: CustomPaint(size: Size(w, 32), painter: AbsorbProgressPainter(progress: p, accent: widget.accent.withValues(alpha: 0.5), isDragging: _bookDragValue != null)),
+                  child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+                    // Per-chapter transcription-status strip (green = done,
+                    // amber = processing/queued). Invisible when the server
+                    // has no state for this book — leaves the bar untouched.
+                    ChapterTranscriptionTrack(
+                      itemId: widget.itemId,
+                      chapters: widget.chapters,
+                      totalDuration: totalDur,
+                    ),
+                    const SizedBox(height: 1),
+                    CustomPaint(size: Size(w, 32), painter: AbsorbProgressPainter(progress: p, accent: widget.accent.withValues(alpha: 0.5), isDragging: _bookDragValue != null)),
+                  ]),
                 );
               })),
               Padding(padding: const EdgeInsets.only(top: 2, bottom: 6), child: Stack(
