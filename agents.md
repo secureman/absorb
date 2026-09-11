@@ -1,0 +1,225 @@
+# agents.md — Absorb read-along transcription
+
+> Purpose: records the original feature request and exactly how it was
+> implemented, so any agent (or human) can pick up where this left off.
+> Update it when the read-along feature, its endpoints, or its conventions
+> change.
+
+## 1. Original request
+
+Add per-book and per-chapter transcription (backed by a self-hosted
+transcription server) plus a read-along / follow-along transcript view with
+a fullscreen reading mode, ported from a second Flutter app (Transcriber)
+into this fork of Absorb (`github.com/pounat/absorb`).
+
+Three repos were involved (all checked out locally, no cloning needed):
+
+| Repo | Local path (relative to this fork root) |
+| --- | --- |
+| `absorb` (this fork) | `.` |
+| `audiobook-server` (transcription backend) | `../audiobook-server` |
+| `Transcriber` (read-along reference app) | `../E-READER` |
+
+Only two pieces of Transcriber were in scope: the follow-along transcript
+widget (`lib/features/player/widgets/reading_view.dart`) and the fullscreen
+reading mode (`fullscreenReader` + `_FullscreenProgressStrip` in
+`lib/features/player/player_screen.dart`). Its player controls, library
+screen, download manager, etc. were explicitly out of scope.
+
+Two hard constraints from the request:
+
+1. **State management mismatch** — Transcriber is Riverpod
+   (`ConsumerStatefulWidget`, `ref.watch(playerProvider)`); Absorb uses
+   `provider`/`ChangeNotifier` (`AudioPlayerService`). Every `ref.watch` /
+   `ref.read` had to be translated to the `provider` equivalent. Riverpod
+   was NOT added to this app.
+2. **Naming collision** — Absorb already has an unrelated on-device Whisper
+   feature named "transcription" (`lib/services/transcription_service.dart`,
+   bookmark voice notes). The new client is called `ReadAlongService` /
+   `ReadAlongApiClient` (`lib/services/readalong_api_client.dart`), never
+   `TranscriptionService`, and stays separate in naming, files, and settings.
+
+Plus: Absorb passes chapters as untyped `List<dynamic>` /
+`Map<String, dynamic>` (raw Audiobookshelf JSON) — no parallel typed
+`Chapter` class was introduced.
+
+## 2. Grounding — real audiobook-server API contract
+
+Read before writing the client (`../audiobook-server`: `main.py`,
+`routers/`, `models.py`, `transcription_models.py`). The briefing doc's
+endpoint guesses were close but wrong about the path prefix: **every route
+is mounted under `/api`** (`main.py` includes each router with
+`prefix="/api"`). Real contract:
+
+- `POST /api/transcribe` — body `{abs_item_id, mode: full|chapter|range|custom,
+  chapter_index?, from_chapter?, count?, chapters?}`. Returns
+  `{book_id, enqueued, already_done, job_ids}`. `full` = bulk priority 0;
+  explicit chapter/range/custom = priority 10 (jumps the queue).
+- `GET /api/jobs/book/{abs_item_id}` — `{book_id, chapters: [{chapter_index,
+  status, progress, priority, started_at, finished_at, error_message,
+  vtt_url?}]}`. Backs the progress-bar overlay + chapter-sheet status.
+  Only ever-queued chapters appear; the rest are implicitly "not started".
+- `GET /api/jobs/{job_id}` — single job status (`JobStatus`).
+- `GET /api/jobs/active` — currently-processing jobs across all books.
+- `GET /api/vtt/{abs_item_id}/{chapter_index}` — `200 text/vtt` when done
+  (or when an on-disk file exists even if the job row errored); `202
+  {"status":"processing","progress":0..1}` while running (progress is
+  already 0..1 — do NOT divide by 100); `404` never queued; `500` failed.
+
+**Real server bug found while grounding** (not worked around, just noted):
+`_resolve_indices()` in `routers/transcribe.py` returns unconditionally at
+the end of the `custom` branch, so the `range` handling below it is dead
+code — `mode=range` falls into custom validation. The client only sends
+`full`/`chapter`, so this doesn't bite us.
+
+Transcriber reference files studied: `reading_view.dart` (auto-scroll
+guards `_scrollToCue`, `_autoFollowSuspended` / `_atEnd` /
+`_autoScrollInFlight`), `player_screen.dart` (`fullscreenReader` flag,
+`PopScope` back-exits-fullscreen-first, `WakelockPlus` held while active +
+released in `dispose`, `_FullscreenProgressStrip` + painter),
+`models/vtt_cue.dart`, `core/utils/vtt_parser.dart`, and the VTT
+cache-first/poll/retry flow in `player_provider.dart`.
+
+## 3. What was built, per phase (one commit each)
+
+### Phase 1 — API client + transcribe buttons (`cb92bdc)
+
+- `lib/services/readalong_api_client.dart` (new, ~300 lines) — `ReadAlongApiClient`,
+  a singleton `ChangeNotifier` wrapping `POST /api/transcribe`,
+  `GET /api/jobs/book/{id}`, `GET /api/vtt/{id}/{ch}`. Single setting
+  (server URL, key `readAlongServerUrl`) stored via Absorb's existing
+  `ScopedPrefs` — no second server-config flow. One shared polling loop
+  (2 s) + per-book status cache (`statusFor(itemId)`); `startMonitoring` /
+  `stopMonitoring` let sheets/cards share it, and the timer self-stops when
+  no monitored book has active chapters. `ReadAlongChapterStatus`
+  (`isDone`/`isActive`/`isError`), `ReadAlongVttResult`
+  (ready/processing/notFound/error), `ReadAlongTranscribeResult`.
+- `lib/models/vtt_cue.dart` + `lib/utils/vtt_parser.dart` (new) — verbatim
+  port of Transcriber's `VttCue`/`VttWord`/`VttWordRef` and `VttParser`
+  (karaoke `<ts><c>word</c>` parse, `flattenWords`, binary-search
+  `findWordAt`, `parseTimestamp`).
+- `lib/widgets/book_detail_sheet.dart` — per-book "transcribe whole book"
+  action (`mode=full`).
+- `lib/widgets/card_chapters_sheet.dart` — per-chapter transcribe action +
+  inline status (queued / processing % / done / error), polling
+  `GET /jobs/book/{id}` while anything is pending/processing, stopping when
+  done or the sheet closes.
+- `lib/widgets/readalong_config_sheet.dart` + `lib/widgets/readalong_status.dart`
+  (new) — server-URL sheet and shared status widgets.
+- l10n: new `readAlong*` keys in `app_en.arb` + regenerated localizations.
+
+### Phase 2 — progress-bar transcription overlay (`7988f18`)
+
+- `lib/widgets/card_progress_bar.dart` — `ChapterTranscriptionSegment` +
+  `chapterTranscriptionSegments()` helper (chapter start/end → fractions of
+  total duration, sourced from the shared `ReadAlongApiClient` cache) +
+  `ChapterTranscriptionOverlayPainter` (green 0.30 = done, amber 0.45 =
+  active, painted full bar height behind the fill) + `ChapterTranscriptionTrack`
+  (thin strip above the book bar that `ListenableBuilder`-listens to the
+  client and repaints live; `SizedBox.shrink` when nothing to show).
+- `lib/widgets/card_edge_progress_bar.dart` — `_EdgeBarWithTranscriptionOverlay`
+  + `_EdgeTranscriptionSpansPainter`: same segment source/colors, painted
+  behind the edge fill via a `Stack`, so thin collapsed strip and expanded
+  scrubber both show chapter ranges.
+- No polling/state duplication — both variants consume Phase 1's shared
+  cache. Only 2 files touched.
+
+### Phase 3 — follow-along reader + fullscreen mode (`dda5f5b`)
+
+- `lib/services/audio_player_service.dart` (+246) — cue-tracking state on
+  the existing `ChangeNotifier` (no second state system):
+  `VttReadAlongStatus {loading, ready, notFound, transcribing, error}`,
+  `cues`/`flatWords`/`currentCueIndex`/`currentWordIndex`/`transcribeProgress`,
+  `fullscreenReader` bool + `setFullscreenReader()`, `chapterIndexAt()`
+  (reuses `ChapterLookup.indexAt` + `indexAtWithGrace` — no new lookup
+  code), `currentChapterIndex`, chapter-relative `chapterPosition`
+  (server VTTs start at 00:00 per chapter; `position` is book-absolute),
+  `loadVttForCurrentChapter({force})` with same-chapter fast path +
+  generation guard against stale fetches, one-shot 3 s VTT re-fetch chain
+  while `processing`, `transcribeCurrentChapter()`,
+  `seekToChapterPosition()` (tap-to-seek), `_syncVttWord()` (binary search,
+  notifies only when the highlight moves — called on every position tick,
+  seek, and chapter-boundary crossing which swaps the loaded VTT),
+  `_resetReadAlongForNewItem()` (drops stale cues + clears fullscreen on
+  item change; hooked into both load paths).
+- `lib/widgets/readalong_view.dart` (new, ~650 lines) — `ReadingView`
+  ported as `ReadAlongView(player: ...)`, consumed via `ListenableBuilder`
+  on the player. Auto-scroll guards ported verbatim
+  (`_autoFollowSuspended`, `_atEnd` with trailing-spacer detection,
+  `_autoScrollInFlight` + `_pendingScrollCue` coalescing,
+  `_lastScrolledCue` dedup, per-chapter reset on cue-count change,
+  `ScrollablePositionedList` with 0.3 alignment). Word-tap seeks;
+  resync-to-playhead FAB; loading/transcribing-%/error/empty-with-
+  TRANSCRIBE-NOW-or-configure-server states. All strings via
+  `AppLocalizations`.
+- `lib/widgets/expanded_card.dart` (+392) — fullscreen chrome ported to
+  where the expanded player card lives (NOT the unrelated full-screen
+  *player* card setting): `PopScope(canPop: !fullscreenReader)` so Android
+  back exits fullscreen first; `SystemChrome immersiveSticky` toggle +
+  `WakelockPlus.enable/disable` on flag flip with `disable()` safety net in
+  both dispose paths; fullscreen body = full-bleed `ReadAlongView` +
+  `_FullscreenChapterStrip` (ported painter: rail + tip-anchored bright
+  core, tap/drag-to-seek, `TweenAnimationBuilder` glide) + exit button;
+  swipe-to-dismiss disabled in fullscreen; `_ReadAlongEntryButton` under the
+  chapter scrubber opens the reader (with live green/amber status dot from
+  client cache + player VTT state).
+- `pubspec.yaml` — added `scrollable_positioned_list ^0.3.8` (index-based
+  scroll to unmounted items) and `wakelock_plus ^1.2.8` (+ `pubspec.lock`).
+- l10n: `readAlongEmptyTitle`, `readAlongTranscribingNow`,
+  `readAlongTranscribeNow`, `readAlongRetry`, `readAlongResyncTip`,
+  `readAlongStartReadAlong`, `readAlongExitFullscreen`,
+  `readAlongLoadingTranscript`, `readAlongTranscriptionError`,
+  `readAlongChapterProgress`, etc.
+
+## 4. Verification + the one real bug fixed by this session
+
+`flutter analyze` on the Phase-3 working tree failed with 8 errors, all one
+root cause: the `_buildPlayerBody` extraction in `expanded_card.dart` left
+a doubled Scaffold close (`),` + `);` at old lines 1173–1174). Fix was
+deleting the extra `),` (one-line edit). After that:
+
+- `flutter analyze lib/` → **No issues found!**
+- (Full `flutter analyze` still reports pre-existing errors inside
+  `packages/flutter_epub_viewer/example/` — untouched vendored code, not
+  ours.)
+- No `test/` directory exists in this repo, so `flutter test` was N/A.
+
+Committed as `dda5f5b` ("Phase 3: follow-along read-along transcript +
+fullscreen reader (absorb)"); working tree clean.
+
+## 5. Deliberate deviations from Transcriber (not regressions to "fix" blindly)
+
+- **No local VTT cache.** Transcriber's cache-first load (prefs
+  `vtt_{item}_{ch}`), 45 s one-shot retry, and "server offline · showing
+  cached transcript" banner were not ported — every chapter switch fetches
+  from the server. Offline read-along is the main follow-up if wanted.
+- **User-scroll detection** uses `UserScrollNotification(direction != idle)`
+  instead of Transcriber's `ScrollStartNotification(dragDetails != null)`.
+  Same effect (programmatic `scrollTo` doesn't suspend auto-follow),
+  arguably cleaner since programmatic scrolls never produce user-scroll
+  notifications.
+- **VTT polling** is a one-shot 3 s re-fetch chain (`Timer`, re-armed per
+  fetch while `processing`, generation- + chapter-guarded) rather than
+  `Timer.periodic` — equivalent behavior, no overlapping requests.
+- **No reader themes / font-size / Arabic RTL.** Absorb has no reader-theme
+  system; highlight colors derive from `ColorScheme.primary`, body is fixed
+  19sp, `TextAlign.justify`, no `isArabic` branch.
+- **Fullscreen strip has no saved-position tick** (Transcriber drew one from
+  its playback-progress store); Absorb never wired an equivalent source.
+- **Empty-parse VTT** surfaces as `error` here vs `notFound` in Transcriber.
+  Trivial; change in `_fetchVttOnce` if the distinction matters.
+- **No `ShaderMask` edge fade** on the transcript list (Transcriber's soft
+  top/bottom vignette) — visual only.
+
+## 6. Conventions for future work in this area
+
+- Name everything `readAlong*` / `ReadAlong*` — never `Transcription*`
+  (collides with the on-device bookmark Whisper feature).
+- Chapters stay untyped (`Map` with `start`/`end` in whole-book seconds);
+  cue timestamps are chapter-relative — always convert via
+  `currentChapterStart` (see `chapterPosition` / `seekToChapterPosition`).
+- All read-along surfaces share `ReadAlongApiClient().statusFor(itemId)` —
+  don't add per-widget polling loops.
+- User-facing strings need `app_en.arb` entries + regenerated
+  `app_localizations_*.dart` (l10n workflow, Crowdin in `crowdin.yml`).
+- `flutter analyze lib/` must stay clean before committing.
