@@ -12,6 +12,12 @@ val keystorePropertiesFile = rootProject.file("key.properties")
 if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
+// Local checkouts have no key.properties (CI generates it, and it is
+// gitignored). Fall back to the debug keystore so local testing builds work
+// out of the box; release signing is used whenever the file exists.
+val hasReleaseKey =
+    keystorePropertiesFile.exists() &&
+        !(keystoreProperties["storeFile"] as String?).isNullOrBlank()
 
 android {
     namespace = "com.barnabas.absorb"
@@ -95,10 +101,14 @@ android {
 
     buildTypes {
     debug {
-        signingConfig = signingConfigs.getByName("release")
+        signingConfig =
+            if (hasReleaseKey) signingConfigs.getByName("release")
+            else signingConfigs.getByName("debug")
     }
     release {
-        signingConfig = signingConfigs.getByName("release")
+        signingConfig =
+            if (hasReleaseKey) signingConfigs.getByName("release")
+            else signingConfigs.getByName("debug")
         isMinifyEnabled = true
         isShrinkResources = true
         proguardFiles(

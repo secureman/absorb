@@ -223,3 +223,56 @@ fullscreen reader (absorb)"); working tree clean.
 - User-facing strings need `app_en.arb` entries + regenerated
   `app_localizations_*.dart` (l10n workflow, Crowdin in `crowdin.yml`).
 - `flutter analyze lib/` must stay clean before committing.
+
+## 7. Build fixes (2026-09-12, low-RAM Linux: 7.5 GB RAM, 4 cores)
+
+- **OOM killer was the real build failure.** `flutter build apk --release`
+  (no `--flavor`) runs `assembleRelease` = all 4 flavors (github, playstore,
+  dev, fdroid) at once, and `android/gradle.properties` asked for
+  `-Xmx8G + MaxMetaspaceSize=4G` on a 7.5 GB machine. Kernel log confirmed:
+  `Out of memory: Killed process 3996 (java) ... anon-rss:4456684kB`.
+  Fix: heap lowered to `-Xmx3G`, metaspace to `1G`, plus
+  `org.gradle.workers.max=2`, `org.gradle.caching=true`,
+  `kotlin.daemon.jvmargs=-Xmx1G`. Always build one flavor locally, e.g.
+  `flutter build apk --release --flavor github` (see
+  `scripts/build-github-apks` for the release recipe); close other apps
+  first and run `./gradlew --stop` (in `android/`) before retrying.
+- **ICU plural warnings from Crowdin.** `app_de.arb` (7 keys) and
+  `app_fr.arb` (`adminTasksRunning`) had `one {}=1{...}` — the empty `one`
+  clause is overridden by the explicit `=1` and warns on every `pub get` /
+  `gen-l10n`. Fixed to match `app_en.arb` (`=1{...} other{...}`, and
+  `=0{...} =1{...} other{...}` for `upcomingReleasesChipMissing`). Keys:
+  `legacyDownloadsNotice`, `adminTasksRunning`, `adminLibraryIssues`,
+  `adminMissingRemovedMany`, `upcomingReleasesChipMissing`,
+  `adminUploadSelectedFiles`, `libFolderCount`. Re-check with
+  `rg 'one \{\}' lib/l10n/*.arb` (should print nothing) and
+  `flutter gen-l10n` (exit 0, no warnings).
+- **Version/outdated notices are not errors.** Gradle 8.14 / AGP 8.11.1 /
+  Kotlin 2.2.20 warnings ("support will soon be dropped") are informational —
+  do NOT upgrade to Gradle 9 / AGP 9 / Kotlin 2.3 on Flutter 3.47; bypass
+  only with `--android-skip-build-dependency-validation` if needed. Likewise
+  `116 packages have newer versions` + `palette_generator discontinued`
+  after `flutter pub get` are informational; the resolve itself succeeds.
+- **Local release signing.** `android/app/build.gradle.kts` points both
+  `release` and `debug` at `android/key.properties`, which does not exist
+  locally (CI creates it) — without it `:app:packageGithubRelease` fails
+  with `SigningConfig "release" is missing required property "storeFile"`.
+  Fixed 2026-09-12: `build.gradle.kts` now falls back to the `debug`
+  signing config when `key.properties` is absent (`hasReleaseKey` check;
+  CI always provides the file so release signing is unaffected), and a
+  local `android/key.properties` (gitignored, points at
+  `~/.android/debug.keystore` with `android`/`androiddebugkey` credentials)
+  was created for on-device testing. Fresh checkouts without that file now
+  build without manual setup. Validated with
+  `./gradlew :app:assembleGithubDebug --dry-run` and
+  `:app:assembleGithubRelease --dry-run` (both `BUILD SUCCESSFUL`).
+- **Why release builds take so long.** `release` sets `isMinifyEnabled` +
+  `isShrinkResources` (R8 + resource shrinking over the whole app plus
+  ~100 plugins) — 9–10 min for one flavor on a 4-core/7.5 GB box is
+  normal; the earlier 40 min was all 4 flavors at once plus swap thrash
+  before the OOM kill. Later builds are faster (Gradle cache is warm).
+  For local testing prefer the `dev` flavor in debug, which installs
+  beside the stable app and skips R8:
+  `flutter build apk --debug --flavor dev` (or just `flutter run
+  --flavor dev`). Only use `--release --flavor github` when testing the
+  actual shippable artifact.
