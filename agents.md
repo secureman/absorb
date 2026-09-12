@@ -224,6 +224,32 @@ fullscreen reader (absorb)"); working tree clean.
   `app_localizations_*.dart` (l10n workflow, Crowdin in `crowdin.yml`).
 - `flutter analyze lib/` must stay clean before committing.
 
+## 9. Dev branch: Android-only, Lora reader font, offline VTT (2026-09-12)
+
+All on branch `dev` (main stays cross-platform):
+
+- **Android-only tree.** Deleted `ios/` (only non-Android platform dir
+  present). `fastlane/` + `fdroid/` kept but unused. Local release recipe
+  is `scripts/build-local-apk` → `flutter build apk --release --flavor dev`
+  (dev installs beside stable via `.dev` suffix; debug-keystore fallback in
+  `android/app/build.gradle.kts` means zero signing setup).
+- **Reader font.** `google_fonts` dependency added; `ReadAlongView`
+  cue text uses `GoogleFonts.lora(size 19, height 1.9)` like Transcriber's
+  `AppTheme.readingStyle` (Transcriber defaults to 22sp; Absorb keeps 19sp
+  for its denser layout).
+- **Offline VTT.** New `lib/services/readalong_vtt_cache.dart` (per-book
+  files under `<support>/readalong_vtt/<itemId>/<n>.vtt`: save/read/has/
+  count/delete + sequential `downloadAll` with progress + cancel).
+  `AudioPlayerService` saves every fetched VTT and falls back to cache
+  when the server is unconfigured/unreachable (`_applyCachedVtt`,
+  generation-guarded). New `lib/widgets/readalong_download.dart`:
+  `downloadTranscriptsForBook` (progress dialog + summary toast) and
+  silent `prefetchTranscriptsForBook`. New `transcripts` card button id
+  (config + default order tail → lands in "... More" overflow; grid +
+  More-menu cases; disabled without chapters); book audio download from
+  the card also fires the silent prefetch. l10n `readAlongDownload*` /
+  `readAlongTranscripts*` keys + regen. `flutter analyze lib/` clean.
+
 ## 8. Task phases 1/2/4 completion (2026-09-12, commits on top of dda5f5b)
 
 Grounding corrections vs the briefing (§2): every route lives under `/api`
