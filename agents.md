@@ -224,6 +224,44 @@ fullscreen reader (absorb)"); working tree clean.
   `app_localizations_*.dart` (l10n workflow, Crowdin in `crowdin.yml`).
 - `flutter analyze lib/` must stay clean before committing.
 
+## 8. Task phases 1/2/4 completion (2026-09-12, commits on top of dda5f5b)
+
+Grounding corrections vs the briefing (§2): every route lives under `/api`
+(`POST /api/transcribe`, `GET /api/jobs/book/{id}`, `GET /api/vtt/...`,
+`GET /api/health`); `mode=range` is dead code server-side
+(`routers/transcribe.py` returns before its from_chapter/count block), so
+multi-chapter queueing uses `mode=custom` + `chapters`; in-flight progress
+is 0..1 but stored as 100.0 on done (client normalizes `>1` by /100);
+transcribe/jobs/VTT need no auth header.
+
+- Phase 1 (`ReadAlongSettings` + settings screen): new
+  `lib/services/readalong_settings.dart` (static get/set over ScopedPrefs
+  key `readAlongServerUrl`, same pattern as `PlayerSettings`);
+  `ReadAlongApiClient` now persists/reads through it (plus new
+  `checkHealth()` probing `GET /api/health`); new
+  `lib/screens/readalong_server_settings_screen.dart` (URL field,
+  Save, Test connection, no-login note); entry ListTile in
+  `settings_screen.dart` Advanced section after the Whisper entry +
+  `settings_search_index.dart` entry; l10n `readAlongSettings*` /
+  `readAlongServer*` keys + regenerated localizations.
+- Phase 2 (multi-chapter): `transcribeChapters()` (`mode=custom`) in the
+  client; `card_chapters_sheet.dart` content became stateful
+  `_ChaptersSheetBody` with Select mode (header Select/Cancel button +
+  long-press to select, checkboxes, Select-all + `Transcribe {n}` bottom
+  bar); single-tap transcribe, seek/confirm-play rows unchanged.
+- Phase 4 (Aa + themes): `CardPlaybackControls.showReadAlongButton`
+  (default false; expanded card passes `_isActive && chapters.isNotEmpty`)
+  renders a Pressable "Aa" matching the row's real convention (the file
+  never used ActionPill — briefing inaccuracy, same class as the missing
+  `/api` prefix); opens the chapter VTT in fullscreen. Reader themes
+  ported verbatim (colors) as `lib/models/reader_theme.dart` +
+  `ChangeNotifier` singleton `lib/services/reader_theme_service.dart`
+  (ScopedPrefs `reader_theme`, default dusk, loaded in `main()`
+  `_initServices` post-scope) + `lib/widgets/reader_theme_sheet.dart`
+  picker; `ReadAlongView` + fullscreen chrome/strip read theme colors and
+  rebuild via `ListenableBuilder` (font stays Absorb's — no google_fonts
+  dep). `flutter analyze lib/` clean; no `test/` dir exists.
+
 ## 7. Build fixes (2026-09-12, low-RAM Linux: 7.5 GB RAM, 4 cores)
 
 - **OOM killer was the real build failure.** `flutter build apk --release`
