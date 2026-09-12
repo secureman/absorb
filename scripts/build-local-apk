@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Local release build for the developer's own device. No Play Store, no
+# F-Droid, no signing setup: the dev flavor installs beside the stable app
+# (applicationIdSuffix ".dev") and Gradle falls back to the debug keystore
+# when android/key.properties is absent (see android/app/build.gradle.kts).
+#
+# Usage: bash scripts/build-local-apk [--split-per-abi]
+set -eo pipefail
+
+cd "$(dirname "$0")/.."
+
+ARGS=(--release --flavor dev)
+for arg in "$@"; do
+  ARGS+=("$arg")
+done
+
+flutter build apk "${ARGS[@]}"
+
+echo
+echo "APK(s):"
+ls -la build/app/outputs/apk/dev/release/*.apk
