@@ -8819,4 +8819,20 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get readAlongServerNoAuthNote =>
       'No login needed - the transcription server only needs its base URL.';
+
+  @override
+  String get readAlongSelectChapters => 'Select chapters';
+
+  @override
+  String readAlongSelectedCount(Object count) {
+    return '$count selected';
+  }
+
+  @override
+  String readAlongTranscribeCount(Object count) {
+    return 'Transcribe $count';
+  }
+
+  @override
+  String get readAlongSelectAll => 'Select all';
 }

@@ -15266,6 +15266,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No login needed - the transcription server only needs its base URL.'**
   String get readAlongServerNoAuthNote;
+
+  /// No description provided for @readAlongSelectChapters.
+  ///
+  /// In en, this message translates to:
+  /// **'Select chapters'**
+  String get readAlongSelectChapters;
+
+  /// No description provided for @readAlongSelectedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String readAlongSelectedCount(Object count);
+
+  /// No description provided for @readAlongTranscribeCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribe {count}'**
+  String readAlongTranscribeCount(Object count);
+
+  /// No description provided for @readAlongSelectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Select all'**
+  String get readAlongSelectAll;
 }
 
 class _AppLocalizationsDelegate
