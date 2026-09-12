@@ -28,6 +28,7 @@ import 'services/equalizer_service.dart';
 import 'services/sleep_timer_service.dart';
 import 'services/settings_sync_service.dart';
 import 'services/scoped_prefs.dart';
+import 'services/reader_theme_service.dart';
 import 'services/user_account_service.dart';
 import 'services/android_auto_service.dart';
 import 'services/carplay_service.dart';
@@ -718,6 +719,7 @@ class _AuthGateState extends State<AuthGate> {
     PlayerSettings.showExplicitBadge = await PlayerSettings.getShowExplicitBadge();
     PlayerSettings.mp3IndexSeeking = await PlayerSettings.getMp3IndexSeeking();
     PlayerSettings.coverSize = await PlayerSettings.getCoverSize();
+    await ReaderThemeService().load();
     // Rotation lock: main() applied it before scope was active, so that pass
     // read the never-written unscoped key and always came up unlocked. The
     // timeout matters: on a headless boot (Android Auto bind) there is no

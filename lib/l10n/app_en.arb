@@ -4931,5 +4931,9 @@
   "readAlongSelectChapters": "Select chapters",
   "readAlongSelectedCount": "{count} selected",
   "readAlongTranscribeCount": "Transcribe {count}",
-  "readAlongSelectAll": "Select all"
+  "readAlongSelectAll": "Select all",
+  "readAlongReaderTheme": "Reader theme",
+  "readAlongReaderThemeSubtitle": "Applies to the transcript text, highlights, and progress bar.",
+  "readAlongThemeDark": "Dark",
+  "readAlongThemeLight": "Light"
 }

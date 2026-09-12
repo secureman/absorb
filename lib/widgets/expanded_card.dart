@@ -23,6 +23,8 @@ import 'package:flutter/services.dart';
 import '../services/ebook_cache.dart';
 import '../services/find_in_ebook.dart';
 import '../services/readalong_api_client.dart';
+import '../services/reader_theme_service.dart';
+import 'reader_theme_sheet.dart';
 import '../main.dart' show colorSourceNotifier, useColorEverywhereNotifier, manualSeedNotifier, manualColorScheme;
 
 // ─── Custom route: slide-up + fade ────────────────────────────
@@ -717,9 +719,14 @@ class _ExpandedCardState extends State<ExpandedCard> {
   ) {
     // Immersive read-along: transcript owns the screen, chrome hidden, a
     // slim vertical chapter-progress strip docked left (tap/drag to seek),
-    // plus a single exit affordance top-right.
-    return Scaffold(
-      backgroundColor: cs.surface,
+    // plus exit + reader-theme affordances top-right. The transcript colors
+    // come from the selected reader theme, not the app scheme.
+    return ListenableBuilder(
+      listenable: ReaderThemeService(),
+      builder: (context, _) {
+        final theme = ReaderThemeService().data;
+        return Scaffold(
+      backgroundColor: theme.background,
       body: SafeArea(
         top: false,
         bottom: false,
@@ -734,35 +741,62 @@ class _ExpandedCardState extends State<ExpandedCard> {
               width: 26,
               child: _FullscreenChapterStrip(
                 player: widget.player,
-                accent: accent,
+                accent: theme.highlightBg,
               ),
             ),
             Positioned(
               top: MediaQuery.paddingOf(context).top + 8,
               right: 12,
-              child: Material(
-                color: cs.surface.withValues(alpha: 0.75),
-                shape: const CircleBorder(),
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: () => widget.player.setFullscreenReader(false),
-                  child: Tooltip(
-                    message: l.readAlongExitFullscreen,
-                    child: Padding(
-                      padding: const EdgeInsets.all(10),
-                      child: Icon(
-                        Icons.fullscreen_exit_rounded,
-                        size: 20,
-                        color: cs.onSurface,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Material(
+                    color: theme.surface.withValues(alpha: 0.9),
+                    shape: const CircleBorder(),
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: () => showReaderThemeSheet(context),
+                      child: Tooltip(
+                        message: l.readAlongReaderTheme,
+                        child: Padding(
+                          padding: const EdgeInsets.all(10),
+                          child: Icon(
+                            Icons.palette_outlined,
+                            size: 20,
+                            color: theme.text,
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ),
+                  const SizedBox(width: 8),
+                  Material(
+                    color: theme.surface.withValues(alpha: 0.9),
+                    shape: const CircleBorder(),
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: () => widget.player.setFullscreenReader(false),
+                      child: Tooltip(
+                        message: l.readAlongExitFullscreen,
+                        child: Padding(
+                          padding: const EdgeInsets.all(10),
+                          child: Icon(
+                            Icons.fullscreen_exit_rounded,
+                            size: 20,
+                            color: theme.text,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
         ),
       ),
+        );
+      },
     );
   }
 
@@ -1083,6 +1117,8 @@ class _ExpandedCardState extends State<ExpandedCard> {
                                       showPlayButton: !_coverPlayButton,
                                       playButtonSize: 70,
                                       libraryId: _resolveLibraryId(),
+                                      showReadAlongButton:
+                                          _isActive && _chapters.isNotEmpty,
                                     ),
                                     SizedBox(height: compact ? 8 : 24),
                                     ..._buildButtonGrid(accent, tt),
@@ -1497,8 +1533,9 @@ class _FullscreenChapterStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: player,
+      listenable: Listenable.merge([player, ReaderThemeService()]),
       builder: (context, _) {
+        final theme = ReaderThemeService().data;
         final chapterDurMs =
             ((player.currentChapterEnd - player.currentChapterStart) * 1000)
                 .round();
@@ -1537,12 +1574,9 @@ class _FullscreenChapterStrip extends StatelessWidget {
                     painter: _ReadAlongStripPainter(
                       progress: value.clamp(0.0, 1.0).toDouble(),
                       accent: accent,
-                      track: Theme.of(context)
-                          .colorScheme
-                          .onSurface
-                          .withValues(alpha: 0.18),
-                      isDark:
-                          Theme.of(context).brightness == Brightness.dark,
+                      track: theme.text.withValues(
+                          alpha: theme.isDark ? 0.18 : 0.30),
+                      isDark: theme.isDark,
                     ),
                     child: const SizedBox.expand(),
                   ),

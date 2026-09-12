@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/app_localizations.dart';
 import '../services/audio_player_service.dart';
 import '../services/chromecast_service.dart';
 import 'card_buttons.dart';
@@ -15,7 +16,11 @@ class CardPlaybackControls extends StatefulWidget {
   final bool showPlayButton;
   final double playButtonSize;
   final String? libraryId;
-  const CardPlaybackControls({super.key, required this.player, required this.accent, required this.isActive, required this.isStarting, required this.onStart, this.itemId, this.showPlayButton = false, this.playButtonSize = 65, this.libraryId});
+  /// Show the "Aa" read-along entry button at the end of the row. Only the
+  /// expanded player card sets this (for the active, chaptered item) — the
+  /// fullscreen reader it opens only renders inside the expanded card.
+  final bool showReadAlongButton;
+  const CardPlaybackControls({super.key, required this.player, required this.accent, required this.isActive, required this.isStarting, required this.onStart, this.itemId, this.showPlayButton = false, this.playButtonSize = 65, this.libraryId, this.showReadAlongButton = false});
   @override State<CardPlaybackControls> createState() => _CardPlaybackControlsState();
 }
 
@@ -214,6 +219,20 @@ class _CardPlaybackControlsState extends State<CardPlaybackControls> {
             child: Icon(Icons.skip_next_rounded, size: chIcon, color: widget.isActive ? cs.onSurfaceVariant : cs.onSurface.withValues(alpha: 0.12)),
           )),
         )),
+        if (widget.showReadAlongButton)
+          Flexible(child: Pressable(
+            onTap: () {
+              widget.player.loadVttForCurrentChapter();
+              widget.player.setFullscreenReader(true);
+            },
+            child: SizedBox(width: chBox, height: chBox, child: Center(
+              child: Tooltip(
+                message: AppLocalizations.of(context)!.readAlongStartReadAlong,
+                child: Text('Aa',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: cs.onSurfaceVariant)),
+              ),
+            )),
+          )),
       ],
     );
   }

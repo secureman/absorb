@@ -4,9 +4,11 @@ import 'package:flutter/rendering.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
 import '../l10n/app_localizations.dart';
+import '../models/reader_theme.dart';
 import '../models/vtt_cue.dart';
 import '../services/audio_player_service.dart';
 import '../services/readalong_api_client.dart';
+import '../services/reader_theme_service.dart';
 import 'overlay_toast.dart';
 import 'readalong_config_sheet.dart';
 
@@ -152,10 +154,11 @@ class _ReadAlongViewState extends State<ReadAlongView> {
     final l = AppLocalizations.of(context)!;
     final fullscreen = widget.player.fullscreenReader;
     return ListenableBuilder(
-      listenable: widget.player,
+      listenable: Listenable.merge([widget.player, ReaderThemeService()]),
       builder: (context, _) {
         final player = widget.player;
-        if (!player.hasVtt) return _notReady(context, player, cs, l);
+        final readerTheme = ReaderThemeService().data;
+        if (!player.hasVtt) return _notReady(context, player, cs, l, readerTheme);
 
         final cueIndex = player.currentCueIndex;
 
@@ -180,7 +183,7 @@ class _ReadAlongViewState extends State<ReadAlongView> {
         }
 
         return ColoredBox(
-          color: cs.surface,
+          color: readerTheme.background,
           child: Column(
             children: [
               Expanded(
@@ -235,7 +238,7 @@ class _ReadAlongViewState extends State<ReadAlongView> {
                               activeWordIndex: cueIndex == i
                                   ? player.currentWordIndex
                                   : null,
-                              theme: cs,
+                              readerTheme: readerTheme,
                               onWordTap: onWordTap,
                             );
                           },
@@ -266,11 +269,11 @@ class _ReadAlongViewState extends State<ReadAlongView> {
 
 extension _ReadAlongNotReady on _ReadAlongViewState {
   Widget _notReady(BuildContext context, AudioPlayerService player,
-      ColorScheme cs, AppLocalizations l) {
+      ColorScheme cs, AppLocalizations l, ReaderThemeData rt) {
     switch (player.vttStatus) {
       case VttReadAlongStatus.loading:
         return _centerMessage(
-          cs,
+          rt,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -283,7 +286,7 @@ extension _ReadAlongNotReady on _ReadAlongViewState {
               Text(
                 l.readAlongLoadingTranscript,
                 style: TextStyle(
-                  color: cs.onSurface.withValues(alpha: 0.6),
+                  color: rt.text.withValues(alpha: 0.6),
                   fontSize: 15,
                 ),
               ),
@@ -293,7 +296,7 @@ extension _ReadAlongNotReady on _ReadAlongViewState {
       case VttReadAlongStatus.transcribing:
         final p = player.transcribeProgress.clamp(0.0, 1.0);
         return _centerMessage(
-          cs,
+          rt,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -306,7 +309,7 @@ extension _ReadAlongNotReady on _ReadAlongViewState {
               Text(
                 l.readAlongTranscribingNow,
                 style: TextStyle(
-                  color: cs.onSurface.withValues(alpha: 0.6),
+                  color: rt.text.withValues(alpha: 0.6),
                   fontSize: 15,
                 ),
               ),
@@ -316,14 +319,14 @@ extension _ReadAlongNotReady on _ReadAlongViewState {
                 child: LinearProgressIndicator(
                   value: p,
                   minHeight: 5,
-                  backgroundColor: cs.onSurface.withValues(alpha: 0.1),
+                  backgroundColor: rt.text.withValues(alpha: 0.1),
                 ),
               ),
               const SizedBox(height: 6),
               Text(
                 l.readAlongProcessingPercent((p * 100).round()),
                 style: TextStyle(
-                  color: cs.onSurface.withValues(alpha: 0.5),
+                  color: rt.text.withValues(alpha: 0.5),
                   fontSize: 12,
                 ),
               ),
@@ -332,7 +335,7 @@ extension _ReadAlongNotReady on _ReadAlongViewState {
         );
       case VttReadAlongStatus.error:
         return _centerMessage(
-          cs,
+          rt,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -342,7 +345,7 @@ extension _ReadAlongNotReady on _ReadAlongViewState {
               Text(
                 l.readAlongTranscriptionError,
                 style: TextStyle(
-                  color: cs.onSurface.withValues(alpha: 0.6),
+                  color: rt.text.withValues(alpha: 0.6),
                   fontSize: 15,
                 ),
                 textAlign: TextAlign.center,
@@ -358,13 +361,13 @@ extension _ReadAlongNotReady on _ReadAlongViewState {
         );
       case VttReadAlongStatus.ready:
       case VttReadAlongStatus.notFound:
-        return _emptyState(context, player, cs, l);
+        return _emptyState(context, player, cs, l, rt);
     }
   }
 
-  Widget _centerMessage(ColorScheme cs, {required Widget child}) {
+  Widget _centerMessage(ReaderThemeData rt, {required Widget child}) {
     return ColoredBox(
-      color: cs.surface,
+      color: rt.background,
       child: Center(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 32),
@@ -378,14 +381,14 @@ extension _ReadAlongNotReady on _ReadAlongViewState {
   /// (kicking off the job and flipping into the transcribing state), or to
   /// configure the server when none is set.
   Widget _emptyState(BuildContext context, AudioPlayerService player,
-      ColorScheme cs, AppLocalizations l) {
+      ColorScheme cs, AppLocalizations l, ReaderThemeData rt) {
     if (player.currentItemId == null || player.chapters.isEmpty) {
       return _centerMessage(
-        cs,
+        rt,
         child: Text(
           l.readAlongNoTranscriptYet,
           style: TextStyle(
-            color: cs.onSurface.withValues(alpha: 0.6),
+            color: rt.text.withValues(alpha: 0.6),
             fontSize: 15,
           ),
           textAlign: TextAlign.center,
@@ -393,7 +396,7 @@ extension _ReadAlongNotReady on _ReadAlongViewState {
       );
     }
     return ColoredBox(
-      color: cs.surface,
+      color: rt.background,
       child: Center(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 32),
@@ -402,14 +405,14 @@ extension _ReadAlongNotReady on _ReadAlongViewState {
             children: [
               Icon(
                 Icons.graphic_eq_rounded,
-                color: cs.onSurface.withValues(alpha: 0.4),
+                color: rt.text.withValues(alpha: 0.4),
                 size: 40,
               ),
               const SizedBox(height: 12),
               Text(
                 l.readAlongEmptyTitle,
                 style: TextStyle(
-                  color: cs.onSurface.withValues(alpha: 0.6),
+                  color: rt.text.withValues(alpha: 0.6),
                   fontSize: 15,
                 ),
                 textAlign: TextAlign.center,
@@ -542,7 +545,7 @@ class _CueParagraph extends StatelessWidget {
     required this.cueIndex,
     required this.activeCueIndex,
     required this.activeWordIndex,
-    required this.theme,
+    required this.readerTheme,
     required this.onWordTap,
   });
 
@@ -550,7 +553,7 @@ class _CueParagraph extends StatelessWidget {
   final int cueIndex;
   final int? activeCueIndex;
   final int? activeWordIndex;
-  final ColorScheme theme;
+  final ReaderThemeData readerTheme;
   final void Function(Duration) onWordTap;
 
   @override
@@ -558,18 +561,18 @@ class _CueParagraph extends StatelessWidget {
     final isCurrent = activeCueIndex == cueIndex;
     final isPastCue = activeCueIndex != null && cueIndex < activeCueIndex!;
 
-    // Absorb has no reader-theme system: derive highlight colors from the
-    // card/app color scheme so the transcript matches the player's accent.
-    final highlightBg = theme.primary;
-    final highlightText = theme.onPrimary;
+    // Highlight colors come from the selected reader theme, not the app
+    // color scheme, so the transcript matches the Transcriber palette.
+    final highlightBg = readerTheme.highlightBg;
+    final highlightText = readerTheme.highlightText;
     final baseStyle = TextStyle(
       fontSize: 19,
       height: 1.85,
-      color: theme.onSurface,
+      color: readerTheme.text,
       fontWeight: FontWeight.w400,
     );
     final dimStyle = baseStyle.copyWith(
-      color: theme.onSurface.withValues(alpha: 0.30),
+      color: readerTheme.text.withValues(alpha: readerTheme.dimOpacity),
     );
     final activeTextStyle = baseStyle.copyWith(
       fontWeight: FontWeight.w700,

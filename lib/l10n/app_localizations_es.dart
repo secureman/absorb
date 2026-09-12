@@ -8837,4 +8837,17 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get readAlongSelectAll => 'Select all';
+
+  @override
+  String get readAlongReaderTheme => 'Reader theme';
+
+  @override
+  String get readAlongReaderThemeSubtitle =>
+      'Applies to the transcript text, highlights, and progress bar.';
+
+  @override
+  String get readAlongThemeDark => 'Dark';
+
+  @override
+  String get readAlongThemeLight => 'Light';
 }

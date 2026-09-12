@@ -15290,6 +15290,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Select all'**
   String get readAlongSelectAll;
+
+  /// No description provided for @readAlongReaderTheme.
+  ///
+  /// In en, this message translates to:
+  /// **'Reader theme'**
+  String get readAlongReaderTheme;
+
+  /// No description provided for @readAlongReaderThemeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Applies to the transcript text, highlights, and progress bar.'**
+  String get readAlongReaderThemeSubtitle;
+
+  /// No description provided for @readAlongThemeDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get readAlongThemeDark;
+
+  /// No description provided for @readAlongThemeLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get readAlongThemeLight;
 }
 
 class _AppLocalizationsDelegate
