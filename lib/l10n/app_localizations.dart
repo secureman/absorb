@@ -15314,6 +15314,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Light'**
   String get readAlongThemeLight;
+
+  /// No description provided for @readAlongDownloadTranscripts.
+  ///
+  /// In en, this message translates to:
+  /// **'Download transcripts'**
+  String get readAlongDownloadTranscripts;
+
+  /// No description provided for @readAlongTranscriptsProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {total}'**
+  String readAlongTranscriptsProgress(Object done, Object total);
+
+  /// No description provided for @readAlongTranscriptsSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'{saved} of {count} transcripts saved'**
+  String readAlongTranscriptsSaved(Object count, Object saved);
+
+  /// No description provided for @readAlongTranscriptsNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No transcripts available yet - transcribe the book first.'**
+  String get readAlongTranscriptsNone;
 }
 
 class _AppLocalizationsDelegate

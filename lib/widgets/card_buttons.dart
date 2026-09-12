@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'dart:async';
 import '../l10n/app_localizations.dart';
 import '../services/wording.dart';
 import '../providers/auth_provider.dart';
@@ -24,6 +25,7 @@ import 'book_detail_sheet.dart';
 import 'bookmark_detail_dialog.dart';
 import 'card_button_config.dart';
 import 'card_chapters_sheet.dart';
+import 'readalong_download.dart';
 import 'chromecast_button.dart';
 import 'episode_detail_sheet.dart';
 import 'episode_list_sheet.dart';
@@ -1760,6 +1762,13 @@ class CardActionDelegate {
           accent: accent, isActive: true, alwaysEnabled: true, large: large, compact: compact, iconsOnly: iconsOnly,
           onTap: () => showNotes(context, accent),
         );
+      case 'transcripts':
+        return CardWideButton(
+          icon: Icons.subtitles_outlined, label: l.readAlongDownloadTranscripts,
+          accent: accent, isActive: true, alwaysEnabled: true, large: large, compact: compact, iconsOnly: iconsOnly,
+          onTap: chapters.isEmpty ? null : () => downloadTranscriptsForBook(
+            context, itemId: itemId, chapterCount: chapters.length),
+        );
       case 'download':
         return CardWideButton(
           icon: Icons.download_outlined, label: l.download,
@@ -1896,6 +1905,17 @@ class CardActionDelegate {
           icon: Icons.note_rounded, label: l.notes, accent: accent,
           onTap: () { Navigator.pop(ctx); showNotes(context, accent); },
         );
+      case 'transcripts':
+        return MoreMenuItem(
+          icon: Icons.subtitles_outlined,
+          label: l.readAlongDownloadTranscripts, accent: accent,
+          enabled: chapters.isNotEmpty,
+          onTap: () {
+            Navigator.pop(ctx);
+            downloadTranscriptsForBook(
+                context, itemId: itemId, chapterCount: chapters.length);
+          },
+        );
       case 'download':
         return ListenableBuilder(
           listenable: DownloadService(),
@@ -1944,6 +1964,11 @@ class CardActionDelegate {
                   dl.downloadItem(api: api, itemId: dlKey, episodeId: episodeId, title: title, author: author, coverUrl: coverUrl, libraryId: context.read<LibraryProvider>().selectedLibraryId).then((error) {
                     if (error != null && context.mounted) {
                       showOverlayToast(context, error, icon: Icons.error_outline_rounded);
+                    } else if (error == null && episodeId == null && chapters.isNotEmpty) {
+                      // Book audio queued: prefetch transcripts silently so
+                      // read-along works offline (explicit progress UI lives
+                      // on the 'transcripts' More-menu action).
+                      unawaited(prefetchTranscriptsForBook(itemId, chapters.length));
                     }
                   });
                 }

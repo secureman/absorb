@@ -4935,5 +4935,9 @@
   "readAlongReaderTheme": "Reader theme",
   "readAlongReaderThemeSubtitle": "Applies to the transcript text, highlights, and progress bar.",
   "readAlongThemeDark": "Dark",
-  "readAlongThemeLight": "Light"
+  "readAlongThemeLight": "Light",
+  "readAlongDownloadTranscripts": "Download transcripts",
+  "readAlongTranscriptsProgress": "{done} of {total}",
+  "readAlongTranscriptsSaved": "{saved} of {count} transcripts saved",
+  "readAlongTranscriptsNone": "No transcripts available yet - transcribe the book first."
 }

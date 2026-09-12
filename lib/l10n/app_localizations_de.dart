@@ -8969,4 +8969,21 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get readAlongThemeLight => 'Light';
+
+  @override
+  String get readAlongDownloadTranscripts => 'Download transcripts';
+
+  @override
+  String readAlongTranscriptsProgress(Object done, Object total) {
+    return '$done of $total';
+  }
+
+  @override
+  String readAlongTranscriptsSaved(Object count, Object saved) {
+    return '$saved of $count transcripts saved';
+  }
+
+  @override
+  String get readAlongTranscriptsNone =>
+      'No transcripts available yet - transcribe the book first.';
 }

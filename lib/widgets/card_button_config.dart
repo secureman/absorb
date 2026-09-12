@@ -39,6 +39,8 @@ String localizedCardButtonLabel(AppLocalizations l, CardButtonDef def) {
       return l.carModeTitle;
     case 'notes':
       return l.notes;
+    case 'transcripts':
+      return l.readAlongDownloadTranscripts;
     case 'download':
       return l.download;
     case 'ebook':
@@ -73,6 +75,7 @@ const _allCardButtons = [
   CardButtonDef('remove', 'Remove from Absorbing', Icons.remove_circle_outline_rounded),
   CardButtonDef('car', 'Car Mode', Icons.directions_car_rounded),
   CardButtonDef('notes', 'Notes', Icons.note_rounded),
+  CardButtonDef('transcripts', 'Download transcripts', Icons.subtitles_outlined),
   CardButtonDef('download', 'Download', Icons.download_outlined),
   CardButtonDef('ebook', 'Read', Icons.menu_book_rounded),
   CardButtonDef('findinebook', 'Find position in ebook', Icons.manage_search_rounded),

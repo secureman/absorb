@@ -21,6 +21,7 @@ import 'android_auto_service.dart';
 import 'chromecast_service.dart';
 import 'chapter_lookup.dart';
 import 'readalong_api_client.dart';
+import 'readalong_vtt_cache.dart';
 import '../models/vtt_cue.dart';
 import '../utils/vtt_parser.dart';
 import 'cold_start_play_policy.dart';
@@ -1672,6 +1673,8 @@ class AudioPlayerService extends ChangeNotifier {
     final client = ReadAlongApiClient();
     if (await client.getServerUrl() == null) {
       if (generation != _vttLoadGeneration) return;
+      // No server (e.g. offline): serve a previously downloaded transcript.
+      if (await _applyCachedVtt(id, idx, generation, key)) return;
       _setVttState(VttReadAlongStatus.notFound);
       return;
     }
@@ -1697,6 +1700,10 @@ class AudioPlayerService extends ChangeNotifier {
       _vttStatus = cues.isEmpty
           ? VttReadAlongStatus.error
           : VttReadAlongStatus.ready;
+      if (cues.isNotEmpty) {
+        // Keep it for offline reading; never blocks the UI.
+        unawaited(ReadAlongVttCache.saveVtt(id, idx, res.vtt!));
+      }
       _syncVttWord();
       notifyListeners();
       return;
@@ -1721,7 +1728,9 @@ class AudioPlayerService extends ChangeNotifier {
       return;
     }
     // 404 (never queued) and hard failures both surface as notFound/error
-    // so the reader can offer the transcribe CTA instead of spinning.
+    // so the reader can offer the transcribe CTA instead of spinning —
+    // unless a downloaded transcript exists, which wins (offline reading).
+    if (await _applyCachedVtt(id, idx, generation, key)) return;
     _cues = const [];
     _flatWords = const [];
     _currentCueIndex = null;
@@ -1732,6 +1741,25 @@ class AudioPlayerService extends ChangeNotifier {
           ? VttReadAlongStatus.notFound
           : VttReadAlongStatus.error,
     );
+  }
+
+  /// Parse a cached VTT into player state. Returns true when a usable
+  /// transcript was applied (generation/key still current, non-empty parse).
+  Future<bool> _applyCachedVtt(
+      String id, int idx, int generation, String key) async {
+    if (generation != _vttLoadGeneration || _vttKey != key) return false;
+    final cached = await ReadAlongVttCache.readVtt(id, idx);
+    if (cached == null) return false;
+    final cues = VttParser.parse(cached);
+    if (cues.isEmpty) return false;
+    if (generation != _vttLoadGeneration || _vttKey != key) return false;
+    _cues = cues;
+    _flatWords = VttParser.flattenWords(cues);
+    _transcribeProgress = 0;
+    _vttStatus = VttReadAlongStatus.ready;
+    _syncVttWord();
+    notifyListeners();
+    return true;
   }
 
   void _setVttState(VttReadAlongStatus status) {
