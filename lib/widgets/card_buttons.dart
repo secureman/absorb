@@ -1474,6 +1474,120 @@ class _MoreMenuSheetState extends State<MoreMenuSheet> {
 // Eliminates duplicated button/sheet logic between the two.
 // ═══════════════════════════════════════════════════════════════
 
+/// Quick toggle for speed-adjusted remaining times (whole-book top bar +
+/// chapter bar): when on, remaining/elapsed divide by playback speed.
+/// Flips the same PlayerSettings flag the Settings screen owns — cards and
+/// progress bars already listen to settingsChanged, so times rescale
+/// immediately with no strip redesign.
+class _SpeedTimeToggle extends StatefulWidget {
+  const _SpeedTimeToggle({
+    required this.accent,
+    this.large = false,
+    this.compact = false,
+    this.iconsOnly = false,
+  });
+
+  final Color accent;
+  final bool large;
+  final bool compact;
+  final bool iconsOnly;
+
+  @override
+  State<_SpeedTimeToggle> createState() => _SpeedTimeToggleState();
+}
+
+class _SpeedTimeToggleState extends State<_SpeedTimeToggle> {
+  bool _on = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    PlayerSettings.settingsChanged.addListener(_load);
+  }
+
+  void _load() {
+    PlayerSettings.getSpeedAdjustedTime().then((v) {
+      if (mounted && v != _on) setState(() => _on = v);
+    });
+  }
+
+  @override
+  void dispose() {
+    PlayerSettings.settingsChanged.removeListener(_load);
+    super.dispose();
+  }
+
+  Future<void> _flip() async {
+    final v = !_on;
+    setState(() => _on = v);
+    await PlayerSettings.setSpeedAdjustedTime(v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    return CardWideButton(
+      icon: Icons.timer_outlined, label: l.speedAdjustedTime,
+      accent: widget.accent, isActive: true, alwaysEnabled: true,
+      highlighted: _on,
+      large: widget.large, compact: widget.compact, iconsOnly: widget.iconsOnly,
+      onTap: _flip,
+    );
+  }
+}
+
+class _SpeedTimeToggleMenuItem extends StatefulWidget {
+  const _SpeedTimeToggleMenuItem({required this.accent, required this.ctx});
+
+  final Color accent;
+  final BuildContext ctx;
+
+  @override
+  State<_SpeedTimeToggleMenuItem> createState() =>
+      _SpeedTimeToggleMenuItemState();
+}
+
+class _SpeedTimeToggleMenuItemState extends State<_SpeedTimeToggleMenuItem> {
+  bool _on = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    PlayerSettings.settingsChanged.addListener(_load);
+  }
+
+  void _load() {
+    PlayerSettings.getSpeedAdjustedTime().then((v) {
+      if (mounted && v != _on) setState(() => _on = v);
+    });
+  }
+
+  @override
+  void dispose() {
+    PlayerSettings.settingsChanged.removeListener(_load);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
+    return MoreMenuItem(
+      icon: _on ? Icons.timer_rounded : Icons.timer_outlined,
+      label: l.speedAdjustedTime,
+      accent: _on ? widget.accent : cs.onSurfaceVariant,
+      onTap: () {
+        Navigator.pop(widget.ctx);
+        final v = !_on;
+        setState(() => _on = v);
+        PlayerSettings.setSpeedAdjustedTime(v);
+      },
+    );
+  }
+}
+
 class CardActionDelegate {
   final BuildContext context;
   final AudioPlayerService player;
@@ -1769,6 +1883,10 @@ class CardActionDelegate {
           onTap: chapters.isEmpty ? null : () => downloadTranscriptsForBook(
             context, itemId: itemId, chapterCount: chapters.length),
         );
+      case 'speedtime':
+        return _SpeedTimeToggle(
+          accent: accent, large: large, compact: compact, iconsOnly: iconsOnly,
+        );
       case 'download':
         return CardWideButton(
           icon: Icons.download_outlined, label: l.download,
@@ -1916,6 +2034,8 @@ class CardActionDelegate {
                 context, itemId: itemId, chapterCount: chapters.length);
           },
         );
+      case 'speedtime':
+        return _SpeedTimeToggleMenuItem(accent: accent, ctx: ctx);
       case 'download':
         return ListenableBuilder(
           listenable: DownloadService(),
