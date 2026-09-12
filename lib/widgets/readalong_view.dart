@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
 import '../l10n/app_localizations.dart';
@@ -565,9 +566,11 @@ class _CueParagraph extends StatelessWidget {
     // color scheme, so the transcript matches the Transcriber palette.
     final highlightBg = readerTheme.highlightBg;
     final highlightText = readerTheme.highlightText;
-    final baseStyle = TextStyle(
+    // Lora serif like Transcriber's AppTheme.readingStyle (size kept at
+    // Absorb's 19sp; Transcriber defaults to 22).
+    final baseStyle = GoogleFonts.lora(
       fontSize: 19,
-      height: 1.85,
+      height: 1.9,
       color: readerTheme.text,
       fontWeight: FontWeight.w400,
     );
