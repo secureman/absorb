@@ -8796,4 +8796,27 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get readAlongChapterProgress => 'Chapter progress';
+
+  @override
+  String get readAlongSettingsTitle => 'Read-along server';
+
+  @override
+  String get readAlongSettingsSubtitle => 'Transcription server connection';
+
+  @override
+  String get readAlongServerUrlLabel => 'Server URL';
+
+  @override
+  String get readAlongServerTest => 'Test connection';
+
+  @override
+  String get readAlongServerConnected => 'Server reachable';
+
+  @override
+  String get readAlongServerUnreachable =>
+      'Couldn\'t reach the server - check the URL and that the server is running.';
+
+  @override
+  String get readAlongServerNoAuthNote =>
+      'No login needed - the transcription server only needs its base URL.';
 }

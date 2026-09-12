@@ -15224,6 +15224,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Chapter progress'**
   String get readAlongChapterProgress;
+
+  /// No description provided for @readAlongSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Read-along server'**
+  String get readAlongSettingsTitle;
+
+  /// No description provided for @readAlongSettingsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcription server connection'**
+  String get readAlongSettingsSubtitle;
+
+  /// No description provided for @readAlongServerUrlLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Server URL'**
+  String get readAlongServerUrlLabel;
+
+  /// No description provided for @readAlongServerTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Test connection'**
+  String get readAlongServerTest;
+
+  /// No description provided for @readAlongServerConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Server reachable'**
+  String get readAlongServerConnected;
+
+  /// No description provided for @readAlongServerUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach the server - check the URL and that the server is running.'**
+  String get readAlongServerUnreachable;
+
+  /// No description provided for @readAlongServerNoAuthNote.
+  ///
+  /// In en, this message translates to:
+  /// **'No login needed - the transcription server only needs its base URL.'**
+  String get readAlongServerNoAuthNote;
 }
 
 class _AppLocalizationsDelegate

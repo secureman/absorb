@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
-import 'scoped_prefs.dart';
+import 'readalong_settings.dart';
 
 /// Server-side transcription status for one chapter of a book, as reported
 /// by the audiobook-server's `GET /api/jobs/book/{itemId}` endpoint.
@@ -34,10 +34,13 @@ class ReadAlongChapterStatus {
   bool get isActive => status == 'pending' || status == 'processing';
 
   factory ReadAlongChapterStatus.fromJson(Map<String, dynamic> json) {
+    // In-flight progress is 0..1, but the server stores 100.0 on completion.
+    var progress = (json['progress'] as num?)?.toDouble() ?? 0;
+    if (progress > 1) progress /= 100;
     return ReadAlongChapterStatus(
       chapterIndex: (json['chapter_index'] as num?)?.toInt() ?? 0,
       status: (json['status'] as String?) ?? 'error',
-      progress: (json['progress'] as num?)?.toDouble() ?? 0,
+      progress: progress,
       errorMessage: json['error_message'] as String?,
     );
   }
@@ -101,9 +104,9 @@ class ReadAlongApiClient extends ChangeNotifier {
   static final ReadAlongApiClient _instance = ReadAlongApiClient._();
   factory ReadAlongApiClient() => _instance;
 
-  static const serverUrlKey = 'readAlongServerUrl';
+  static const serverUrlKey = ReadAlongSettings.serverUrlKey;
 
-  // -- Server configuration (reuses Absorb's scoped-prefs store) ---------
+  // -- Server configuration (persisted by [ReadAlongSettings]) -----------
 
   String? _cachedBaseUrl;
   bool _configLoaded = false;
@@ -111,8 +114,7 @@ class ReadAlongApiClient extends ChangeNotifier {
   /// The configured audiobook-server base URL, or null when unset.
   Future<String?> getServerUrl() async {
     if (!_configLoaded) {
-      final v = await ScopedPrefs.getString(serverUrlKey);
-      _cachedBaseUrl = (v?.trim().isNotEmpty ?? false) ? v!.trim() : null;
+      _cachedBaseUrl = await ReadAlongSettings.getServerUrl();
       _configLoaded = true;
     }
     return _cachedBaseUrl;
@@ -121,17 +123,25 @@ class ReadAlongApiClient extends ChangeNotifier {
   bool get isConfigured => _cachedBaseUrl != null;
 
   Future<void> setServerUrl(String? url) async {
-    final v = url?.trim() ?? '';
-    final cleaned = v.isEmpty ? null : v.replaceAll(RegExp(r'/+$'), '');
-    _cachedBaseUrl = cleaned;
+    await ReadAlongSettings.setServerUrl(url);
+    _cachedBaseUrl = await ReadAlongSettings.getServerUrl();
     _configLoaded = true;
-    if (cleaned == null) {
-      await ScopedPrefs.remove(serverUrlKey);
-    } else {
-      await ScopedPrefs.setString(serverUrlKey, cleaned);
-    }
     unawaited(refreshAll());
     notifyListeners();
+  }
+
+  /// `true` when the configured server answers `GET /api/health`.
+  Future<bool> checkHealth() async {
+    try {
+      final base = await getServerUrl();
+      if (base == null) return false;
+      final res = await http
+          .get(_apiUri(base, '/health'))
+          .timeout(const Duration(seconds: 8));
+      return res.statusCode == 200;
+    } catch (_) {
+      return false;
+    }
   }
 
   // -- HTTP plumbing -----------------------------------------------------
@@ -234,16 +244,28 @@ class ReadAlongApiClient extends ChangeNotifier {
   ) =>
       _transcribe(itemId, mode: 'chapter', chapterIndex: chapterIndex);
 
+  /// Queue several chapters at once. Uses mode `custom` with an explicit
+  /// `chapters` list — the server's `range` mode is unreachable dead code
+  /// (`routers/transcribe.py` returns before its from_chapter/count block),
+  /// so a multi-chapter selection must go through `custom`.
+  Future<ReadAlongTranscribeResult?> transcribeChapters(
+    String itemId,
+    List<int> chapterIndices,
+  ) =>
+      _transcribe(itemId, mode: 'custom', chapters: chapterIndices);
+
   Future<ReadAlongTranscribeResult?> _transcribe(
     String itemId, {
     required String mode,
     int? chapterIndex,
+    List<int>? chapters,
   }) async {
     try {
       final res = await _post('/transcribe', {
         'abs_item_id': itemId,
         'mode': mode,
         if (chapterIndex != null) 'chapter_index': chapterIndex,
+        if (chapters != null) 'chapters': chapters,
       });
       if (res.statusCode < 200 || res.statusCode >= 300) {
         debugPrint('[ReadAlong] transcribe failed: HTTP ${res.statusCode}');
@@ -288,6 +310,7 @@ class ReadAlongApiClient extends ChangeNotifier {
         try {
           final data = jsonDecode(res.body) as Map<String, dynamic>;
           progress = (data['progress'] as num?)?.toDouble() ?? 0;
+          if (progress > 1) progress /= 100;
         } catch (_) {}
         return ReadAlongVttResult.processing(progress);
       }
