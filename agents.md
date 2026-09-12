@@ -224,6 +224,24 @@ fullscreen reader (absorb)"); working tree clean.
   `app_localizations_*.dart` (l10n workflow, Crowdin in `crowdin.yml`).
 - `flutter analyze lib/` must stay clean before committing.
 
+## 10. Read-along smoothness — E-READER parity (2026-09-12, branch `dev`)
+
+Symptom: highlight advanced in chunks ("sentence by sentence"). Root cause:
+Absorb's vendored just_audio 0.9.46 `positionStream` ticks every 500ms–1s
+(`packages/just_audio/lib/just_audio.dart:637-646`), while E-READER
+(`just_audio ^0.10.6`) syncs words every ~90ms
+(`player_provider.dart:_startSyncListener`). Parser/rendering were already
+identical (server VTTs carry karaoke word tags; verified against a real
+cached chapter).
+
+- `AudioPlayerService`: 90ms `_vttTicker` calling `_syncVttWord()` (cheap
+  binary search, notifies only on highlight moves) while `fullscreenReader`
+  is open; started/stopped in `setFullscreenReader`, `_resetReadAlongForNewItem`,
+  `dispose`. The slow shared positionStream is untouched (battery/background).
+- `ReadAlongView`: ported E-READER's `ShaderMask` top/bottom edge fade
+  (`dstIn`, stops 0/0.06/0.92/1) and the `isDark`-aware cue-gradient alphas
+  (0.22/0.06 dark, 0.16/0.05 light).
+
 ## 9. Dev branch: Android-only, Lora reader font, offline VTT (2026-09-12)
 
 All on branch `dev` (main stays cross-platform):
