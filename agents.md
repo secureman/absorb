@@ -224,6 +224,18 @@ fullscreen reader (absorb)"); working tree clean.
   `app_localizations_*.dart` (l10n workflow, Crowdin in `crowdin.yml`).
 - `flutter analyze lib/` must stay clean before committing.
 
+## 11. Speed-adjusted-time More-menu toggle (2026-09-12, branch `dev`)
+
+The time math already existed (`CardDualProgressBar` divides book/chapter
+elapsed+remaining by the live speed when `PlayerSettings`
+`speedAdjustedTime` is on; setting + Settings switch pre-date this). Added
+only the quick option, no strip changes: new `speedtime` card button id
+(config def + default-order tail → More overflow; grid + More-menu cases
+via `_SpeedTimeToggle` / `_SpeedTimeToggleMenuItem`, highlighted/filled
+timer icon when on). Flips the same setting every card already observes
+via `settingsChanged`, so the whole-book top remaining and the chapter
+remaining rescale the moment it's tapped.
+
 ## 10. Read-along smoothness — E-READER parity (2026-09-12, branch `dev`)
 
 Symptom: highlight advanced in chunks ("sentence by sentence"). Root cause:
