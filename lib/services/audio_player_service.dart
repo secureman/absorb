@@ -1613,7 +1613,31 @@ class AudioPlayerService extends ChangeNotifier {
   void setFullscreenReader(bool on) {
     if (_fullscreenReader == on) return;
     _fullscreenReader = on;
+    if (on) {
+      _startVttTicker();
+    } else {
+      _stopVttTicker();
+    }
     notifyListeners();
+  }
+
+  /// High-frequency word sync for the open reader. The shared positionStream
+  /// ticks only every 500ms–1s (vendored just_audio default) — fine for
+  /// scrubbers, but word highlighting needs E-READER's ~90ms cadence, so the
+  /// fullscreen reader runs its own cheap ticker (binary search + notify
+  /// only when the highlight moves). Stopped the moment fullscreen closes.
+  Timer? _vttTicker;
+  void _startVttTicker() {
+    _vttTicker?.cancel();
+    _vttTicker = Timer.periodic(const Duration(milliseconds: 90), (_) {
+      if (!_fullscreenReader) return;
+      _syncVttWord();
+    });
+  }
+
+  void _stopVttTicker() {
+    _vttTicker?.cancel();
+    _vttTicker = null;
   }
 
   /// Chapter index (into [_chapters]) holding book position [posSeconds].
@@ -1833,6 +1857,7 @@ class AudioPlayerService extends ChangeNotifier {
     _transcribeProgress = 0;
     _vttStatus = VttReadAlongStatus.loading;
     if (_fullscreenReader) _fullscreenReader = false;
+    _stopVttTicker();
   }
 
   void _onSettingsChanged() {
@@ -7605,6 +7630,7 @@ class AudioPlayerService extends ChangeNotifier {
   @override
   void dispose() {
     _endAdvanceBuffering();
+    _stopVttTicker();
     _syncSub?.cancel();
     _bgSaveTimer?.cancel();
     _pauseStopTimer?.cancel();

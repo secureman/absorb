@@ -201,7 +201,22 @@ class _ReadAlongViewState extends State<ReadAlongView> {
                       Opacity(opacity: opacity, child: child),
                   child: Stack(
                     children: [
-                      NotificationListener<UserScrollNotification>(
+                      // Fade the top and bottom edges so text scrolls in/out
+                      // smoothly instead of hard-clipping (E-READER parity).
+                      ShaderMask(
+                        shaderCallback: (rect) => const LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.transparent,
+                            Colors.black,
+                            Colors.black,
+                            Colors.transparent,
+                          ],
+                          stops: [0.0, 0.06, 0.92, 1.0],
+                        ).createShader(rect),
+                        blendMode: BlendMode.dstIn,
+                        child: NotificationListener<UserScrollNotification>(
                         onNotification: (n) {
                           // Manual drag away from the playhead suspends
                           // auto-follow and reveals the resync button;
@@ -244,6 +259,7 @@ class _ReadAlongViewState extends State<ReadAlongView> {
                             );
                           },
                         ),
+                      ),
                       ),
                       if (_autoFollowSuspended)
                         Positioned(
@@ -647,8 +663,12 @@ class _CueParagraph extends StatelessWidget {
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    highlightBg.withValues(alpha: 0.20),
-                    highlightBg.withValues(alpha: 0.06),
+                    highlightBg.withValues(
+                      alpha: readerTheme.isDark ? 0.22 : 0.16,
+                    ),
+                    highlightBg.withValues(
+                      alpha: readerTheme.isDark ? 0.06 : 0.05,
+                    ),
                   ],
                 ),
               ),
