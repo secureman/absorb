@@ -107,7 +107,8 @@ object AudioWindowExtractor {
             var pcmEncoding = if (inputFormat.containsKey(MediaFormat.KEY_PCM_ENCODING))
                 inputFormat.getInteger(MediaFormat.KEY_PCM_ENCODING) else 2
 
-            val mono = FloatBuf((srcRate * durationSeconds).toInt())
+            // Headroom: overshooting the initial size by one buffer would double it.
+            val mono = FloatBuf((srcRate * (durationSeconds + 2)).toInt())
             var collectedUs = 0L
 
             while (!sawOutputEOS) {

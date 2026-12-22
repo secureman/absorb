@@ -8734,24 +8734,24 @@ class AppLocalizationsFr extends AppLocalizations {
   String get findInAudiobookPlaying => 'Playing this passage in the audiobook';
 
   @override
-  String get readAlongServerUrlTitle => 'Read-along server';
+  String get readAlongServerUrlTitle => 'Groq API key';
 
   @override
   String get readAlongServerUrlHint =>
-      'URL of your self-hosted transcription server (audiobook-server), e.g. http://192.168.1.5:8001';
+      'Paste your Groq API key (from console.groq.com). The audio of chapters you transcribe is sent to Groq.';
 
   @override
-  String get readAlongServerUrlSaved => 'Read-along server updated';
+  String get readAlongServerUrlSaved => 'API key saved';
 
   @override
-  String get readAlongServerRequired => 'No transcription server set';
+  String get readAlongServerRequired => 'No Groq API key set';
 
   @override
   String get readAlongServerRequiredHint =>
-      'Add your self-hosted transcription server URL to transcribe books and read along with the narration.';
+      'Add your Groq API key to transcribe books and read along with the narration.';
 
   @override
-  String get readAlongSetServer => 'Set server';
+  String get readAlongSetServer => 'Set API key';
 
   @override
   String get readAlongTranscribeBook => 'Transcribe book';
@@ -8841,7 +8841,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get readAlongTranscriptionError => 'Couldn\'t load the transcript.';
 
   @override
-  String get readAlongConfigureServerAction => 'Set transcription server';
+  String get readAlongConfigureServerAction => 'Set Groq API key';
 
   @override
   String get readAlongCachedBanner =>
@@ -8851,27 +8851,27 @@ class AppLocalizationsFr extends AppLocalizations {
   String get readAlongChapterProgress => 'Chapter progress';
 
   @override
-  String get readAlongSettingsTitle => 'Read-along server';
+  String get readAlongSettingsTitle => 'Read-along transcription';
 
   @override
-  String get readAlongSettingsSubtitle => 'Transcription server connection';
+  String get readAlongSettingsSubtitle => 'Groq API key and model';
 
   @override
-  String get readAlongServerUrlLabel => 'Server URL';
+  String get readAlongServerUrlLabel => 'API key';
 
   @override
-  String get readAlongServerTest => 'Test connection';
+  String get readAlongServerTest => 'Test key';
 
   @override
-  String get readAlongServerConnected => 'Server reachable';
+  String get readAlongServerConnected => 'The key works';
 
   @override
   String get readAlongServerUnreachable =>
-      'Couldn\'t reach the server - check the URL and that the server is running.';
+      'Couldn\'t check the key';
 
   @override
   String get readAlongServerNoAuthNote =>
-      'No login needed - the transcription server only needs its base URL.';
+      'The key stays on this phone and is not included in backups.';
 
   @override
   String get readAlongSelectChapters => 'Select chapters';
@@ -8901,4 +8901,49 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get readAlongThemeLight => 'Light';
+
+  @override
+  String get readAlongModelLabel => 'Model';
+
+  @override
+  String get readAlongClearQueue => 'Clear transcription queue';
+
+  @override
+  String get readAlongQueueCleared => 'Transcription queue cleared';
+
+  @override
+  String get localMediaTitle => 'On this device';
+
+  @override
+  String get localMediaSubtitle => 'Play audiobooks stored on your phone';
+
+  @override
+  String get localMediaAddFolder => 'Add folder';
+
+  @override
+  String get localMediaAddFiles => 'Add files';
+
+  @override
+  String get localMediaRescan => 'Rescan folders';
+
+  @override
+  String get localMediaEmpty => 'Add a folder of audiobooks, or pick individual files. No server is needed, and nothing is uploaded to one.';
+
+  @override
+  String get localMediaNoneFound => 'No audio files found';
+
+  @override
+  String get localMediaImportFailed => 'Couldn\'t add those files';
+
+  @override
+  String get localMediaRemove => 'Remove from library';
+
+  @override
+  String get localMediaRemoveContent => 'This removes the book from Absorb. The files on your phone are not deleted.';
+
+  @override
+  String get localMediaCasting => 'Stop casting to play files from this device';
+
+  @override
+  String get localMediaSleepTimer => 'Sleep timer';
 }

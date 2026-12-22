@@ -1,21 +1,26 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
-import '../services/readalong_api_client.dart';
+import '../services/readalong_settings.dart';
 import 'overlay_toast.dart';
 
-/// Small bottom sheet for configuring the self-hosted audiobook-server URL
-/// that backs read-along transcription. The URL is stored in Absorb's
-/// scoped-prefs store (per account) via [ReadAlongApiClient], so there is no
-/// separate login handshake to build - the server itself is unauthenticated
-/// for its transcribe/VTT routes.
+/// Small bottom sheet asking for the Groq API key that read-along
+/// transcription needs.
 Future<void> showReadAlongConfigSheet(BuildContext context) async {
-  final client = ReadAlongApiClient();
   final controller = TextEditingController(
-    text: await client.getServerUrl() ?? '',
+    text: await ReadAlongSettings.getApiKey() ?? '',
   );
+  if (!context.mounted) return;
   final l = AppLocalizations.of(context)!;
   final cs = Theme.of(context).colorScheme;
+
+  Future<void> save(BuildContext sheetContext) async {
+    await ReadAlongSettings.setApiKey(controller.text);
+    if (!sheetContext.mounted) return;
+    showOverlayToast(sheetContext, l.readAlongServerUrlSaved,
+        icon: Icons.check_circle_outline_rounded);
+    Navigator.of(sheetContext).pop();
+  }
 
   await showModalBottomSheet(
     context: context,
@@ -67,22 +72,23 @@ Future<void> showReadAlongConfigSheet(BuildContext context) async {
             TextField(
               controller: controller,
               autofocus: true,
-              keyboardType: TextInputType.url,
+              obscureText: true,
               autocorrect: false,
+              enableSuggestions: false,
               decoration: InputDecoration(
-                hintText: 'http://192.168.1.5:8001',
-                prefixIcon: const Icon(Icons.dns_rounded),
+                hintText: 'gsk_...',
+                prefixIcon: const Icon(Icons.key_rounded),
                 filled: true,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
                   borderSide: BorderSide.none,
                 ),
               ),
-              onSubmitted: (_) => _save(sheetCtx, controller),
+              onSubmitted: (_) => save(sheetCtx),
             ),
             const SizedBox(height: 16),
             FilledButton.icon(
-              onPressed: () => _save(sheetCtx, controller),
+              onPressed: () => save(sheetCtx),
               icon: const Icon(Icons.check_rounded),
               label: Text(l.save),
               style: FilledButton.styleFrom(
@@ -94,13 +100,4 @@ Future<void> showReadAlongConfigSheet(BuildContext context) async {
       ),
     ),
   );
-}
-
-Future<void> _save(BuildContext context, TextEditingController controller) async {
-  final l = AppLocalizations.of(context)!;
-  await ReadAlongApiClient().setServerUrl(controller.text);
-  if (!context.mounted) return;
-  showOverlayToast(context, l.readAlongServerUrlSaved,
-      icon: Icons.check_circle_outline_rounded);
-  Navigator.of(context).pop();
 }

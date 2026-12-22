@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'api_service.dart';
+import 'local_media_service.dart';
 import 'scoped_prefs.dart';
 import 'sync_logic.dart';
 
@@ -69,6 +70,9 @@ class ProgressSyncService {
       'timestamp': DateTime.now().millisecondsSinceEpoch,
     };
     await ScopedPrefs.setString('progress_$itemId', jsonEncode(data));
+
+    // Device books have no server counterpart to sync to.
+    if (LocalMediaService.isLocalId(itemId)) return;
 
     final pendingList = await ScopedPrefs.getStringList('pending_syncs');
     if (!pendingList.contains(itemId)) {

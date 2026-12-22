@@ -15012,37 +15012,37 @@ abstract class AppLocalizations {
   /// No description provided for @readAlongServerUrlTitle.
   ///
   /// In en, this message translates to:
-  /// **'Read-along server'**
+  /// **'Groq API key'**
   String get readAlongServerUrlTitle;
 
   /// No description provided for @readAlongServerUrlHint.
   ///
   /// In en, this message translates to:
-  /// **'URL of your self-hosted transcription server (audiobook-server), e.g. http://192.168.1.5:8001'**
+  /// **'Paste your Groq API key (from console.groq.com). The audio of chapters you transcribe is sent to Groq.'**
   String get readAlongServerUrlHint;
 
   /// No description provided for @readAlongServerUrlSaved.
   ///
   /// In en, this message translates to:
-  /// **'Read-along server updated'**
+  /// **'API key saved'**
   String get readAlongServerUrlSaved;
 
   /// No description provided for @readAlongServerRequired.
   ///
   /// In en, this message translates to:
-  /// **'No transcription server set'**
+  /// **'No Groq API key set'**
   String get readAlongServerRequired;
 
   /// No description provided for @readAlongServerRequiredHint.
   ///
   /// In en, this message translates to:
-  /// **'Add your self-hosted transcription server URL to transcribe books and read along with the narration.'**
+  /// **'Add your Groq API key to transcribe books and read along with the narration.'**
   String get readAlongServerRequiredHint;
 
   /// No description provided for @readAlongSetServer.
   ///
   /// In en, this message translates to:
-  /// **'Set server'**
+  /// **'Set API key'**
   String get readAlongSetServer;
 
   /// No description provided for @readAlongTranscribeBook.
@@ -15210,7 +15210,7 @@ abstract class AppLocalizations {
   /// No description provided for @readAlongConfigureServerAction.
   ///
   /// In en, this message translates to:
-  /// **'Set transcription server'**
+  /// **'Set Groq API key'**
   String get readAlongConfigureServerAction;
 
   /// No description provided for @readAlongCachedBanner.
@@ -15228,43 +15228,43 @@ abstract class AppLocalizations {
   /// No description provided for @readAlongSettingsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Read-along server'**
+  /// **'Read-along transcription'**
   String get readAlongSettingsTitle;
 
   /// No description provided for @readAlongSettingsSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Transcription server connection'**
+  /// **'Groq API key and model'**
   String get readAlongSettingsSubtitle;
 
   /// No description provided for @readAlongServerUrlLabel.
   ///
   /// In en, this message translates to:
-  /// **'Server URL'**
+  /// **'API key'**
   String get readAlongServerUrlLabel;
 
   /// No description provided for @readAlongServerTest.
   ///
   /// In en, this message translates to:
-  /// **'Test connection'**
+  /// **'Test key'**
   String get readAlongServerTest;
 
   /// No description provided for @readAlongServerConnected.
   ///
   /// In en, this message translates to:
-  /// **'Server reachable'**
+  /// **'The key works'**
   String get readAlongServerConnected;
 
   /// No description provided for @readAlongServerUnreachable.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t reach the server - check the URL and that the server is running.'**
+  /// **'Couldn\'t check the key'**
   String get readAlongServerUnreachable;
 
   /// No description provided for @readAlongServerNoAuthNote.
   ///
   /// In en, this message translates to:
-  /// **'No login needed - the transcription server only needs its base URL.'**
+  /// **'The key stays on this phone and is not included in backups.'**
   String get readAlongServerNoAuthNote;
 
   /// No description provided for @readAlongSelectChapters.
@@ -15314,6 +15314,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Light'**
   String get readAlongThemeLight;
+
+  /// No description provided for @readAlongModelLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Model'**
+  String get readAlongModelLabel;
+
+  /// No description provided for @readAlongClearQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear transcription queue'**
+  String get readAlongClearQueue;
+
+  /// No description provided for @readAlongQueueCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcription queue cleared'**
+  String get readAlongQueueCleared;
+
+  /// No description provided for @localMediaTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'On this device'**
+  String get localMediaTitle;
+
+  /// No description provided for @localMediaSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Play audiobooks stored on your phone'**
+  String get localMediaSubtitle;
+
+  /// No description provided for @localMediaAddFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Add folder'**
+  String get localMediaAddFolder;
+
+  /// No description provided for @localMediaAddFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Add files'**
+  String get localMediaAddFiles;
+
+  /// No description provided for @localMediaRescan.
+  ///
+  /// In en, this message translates to:
+  /// **'Rescan folders'**
+  String get localMediaRescan;
+
+  /// No description provided for @localMediaEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a folder of audiobooks, or pick individual files. No server is needed, and nothing is uploaded to one.'**
+  String get localMediaEmpty;
+
+  /// No description provided for @localMediaNoneFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No audio files found'**
+  String get localMediaNoneFound;
+
+  /// No description provided for @localMediaImportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t add those files'**
+  String get localMediaImportFailed;
+
+  /// No description provided for @localMediaRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from library'**
+  String get localMediaRemove;
+
+  /// No description provided for @localMediaRemoveContent.
+  ///
+  /// In en, this message translates to:
+  /// **'This removes the book from Absorb. The files on your phone are not deleted.'**
+  String get localMediaRemoveContent;
+
+  /// No description provided for @localMediaCasting.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop casting to play files from this device'**
+  String get localMediaCasting;
+
+  /// No description provided for @localMediaSleepTimer.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep timer'**
+  String get localMediaSleepTimer;
 }
 
 class _AppLocalizationsDelegate

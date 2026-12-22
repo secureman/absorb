@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
+import '../services/groq_client.dart';
 import '../services/readalong_api_client.dart';
 import '../services/readalong_settings.dart';
 import '../widgets/overlay_toast.dart';
 
-/// Advanced > Read-along server: base URL of the self-hosted transcription
-/// server (audiobook-server) that backs read-along.
+/// Advanced > Read-along transcription: the Groq key and model used to
+/// transcribe chapters.
 ///
-/// Deliberately NOT called `TranscriptionSettingsScreen` — that name belongs
-/// to the unrelated on-device Whisper bookmark feature. The transcription
-/// server needs no login for its transcribe/jobs/VTT routes, so this screen
-/// only asks for the base URL.
+/// Deliberately NOT called `TranscriptionSettingsScreen` - that name belongs
+/// to the unrelated on-device Whisper bookmark feature. (The class keeps its
+/// older "Server" name from when a separate server did the work.)
 class ReadAlongServerSettingsScreen extends StatefulWidget {
   const ReadAlongServerSettingsScreen({super.key});
 
@@ -23,10 +23,9 @@ class ReadAlongServerSettingsScreen extends StatefulWidget {
 class _ReadAlongServerSettingsScreenState
     extends State<ReadAlongServerSettingsScreen> {
   bool _loaded = false;
-  bool _saving = false;
   bool _testing = false;
-  bool? _reachable;
-  final _urlController = TextEditingController();
+  String _model = ReadAlongSettings.models.first;
+  final _keyController = TextEditingController();
 
   @override
   void initState() {
@@ -35,48 +34,53 @@ class _ReadAlongServerSettingsScreenState
   }
 
   Future<void> _load() async {
-    _urlController.text = await ReadAlongSettings.getServerUrl() ?? '';
-    if (mounted) setState(() => _loaded = true);
+    _keyController.text = await ReadAlongSettings.getApiKey() ?? '';
+    final model = await ReadAlongSettings.getModel();
+    if (!mounted) return;
+    setState(() {
+      if (ReadAlongSettings.models.contains(model)) _model = model;
+      _loaded = true;
+    });
   }
 
   @override
   void dispose() {
-    _urlController.dispose();
+    _keyController.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
     final l = AppLocalizations.of(context)!;
-    setState(() {
-      _saving = true;
-      _reachable = null;
-    });
-    await ReadAlongApiClient().setServerUrl(_urlController.text);
+    await ReadAlongSettings.setApiKey(_keyController.text);
     if (!mounted) return;
-    setState(() => _saving = false);
     showOverlayToast(context, l.readAlongServerUrlSaved,
         icon: Icons.check_circle_outline_rounded);
   }
 
   Future<void> _test() async {
-    setState(() {
-      _testing = true;
-      _reachable = null;
-    });
-    // Persist first so the health check probes what was just typed.
-    await ReadAlongApiClient().setServerUrl(_urlController.text);
-    final ok = await ReadAlongApiClient().checkHealth();
-    if (!mounted) return;
-    setState(() {
-      _testing = false;
-      _reachable = ok;
-    });
     final l = AppLocalizations.of(context)!;
+    setState(() => _testing = true);
+    await ReadAlongSettings.setApiKey(_keyController.text);
+    final error = await GroqClient.checkKey(_keyController.text.trim());
+    if (!mounted) return;
+    setState(() => _testing = false);
     showOverlayToast(
       context,
-      ok ? l.readAlongServerConnected : l.readAlongServerUnreachable,
-      icon: ok ? Icons.check_circle_outline_rounded : Icons.error_outline_rounded,
+      error == null
+          ? l.readAlongServerConnected
+          : '${l.readAlongServerUnreachable}: $error',
+      icon: error == null
+          ? Icons.check_circle_outline_rounded
+          : Icons.error_outline_rounded,
     );
+  }
+
+  Future<void> _clearQueue() async {
+    final l = AppLocalizations.of(context)!;
+    await ReadAlongApiClient().clearQueue();
+    if (!mounted) return;
+    showOverlayToast(context, l.readAlongQueueCleared,
+        icon: Icons.check_circle_outline_rounded);
   }
 
   @override
@@ -98,18 +102,16 @@ class _ReadAlongServerSettingsScreenState
                 ),
                 const SizedBox(height: 12),
                 TextField(
-                  controller: _urlController,
-                  keyboardType: TextInputType.url,
+                  controller: _keyController,
+                  obscureText: true,
                   autocorrect: false,
+                  enableSuggestions: false,
                   decoration: InputDecoration(
                     labelText: l.readAlongServerUrlLabel,
-                    hintText: 'http://192.168.1.5:8001',
-                    prefixIcon: const Icon(Icons.dns_rounded),
+                    hintText: 'gsk_...',
+                    prefixIcon: const Icon(Icons.key_rounded),
                     border: const OutlineInputBorder(),
                   ),
-                  onChanged: (_) {
-                    if (_reachable != null) setState(() => _reachable = null);
-                  },
                   onSubmitted: (_) => _save(),
                 ),
                 const SizedBox(height: 12),
@@ -117,14 +119,8 @@ class _ReadAlongServerSettingsScreenState
                   children: [
                     Expanded(
                       child: FilledButton.icon(
-                        onPressed: _saving ? null : _save,
-                        icon: _saving
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Icon(Icons.check_rounded),
+                        onPressed: _save,
+                        icon: const Icon(Icons.check_rounded),
                         label: Text(l.save),
                       ),
                     ),
@@ -144,54 +140,33 @@ class _ReadAlongServerSettingsScreenState
                     ),
                   ],
                 ),
-                if (_reachable != null) ...[
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Icon(
-                        _reachable!
-                            ? Icons.check_circle_rounded
-                            : Icons.error_outline_rounded,
-                        size: 18,
-                        color: _reachable! ? Colors.green : cs.error,
+                const SizedBox(height: 20),
+                Text(l.readAlongModelLabel, style: tt.titleSmall),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final model in ReadAlongSettings.models)
+                      ChoiceChip(
+                        label: Text(model),
+                        selected: _model == model,
+                        onSelected: (_) {
+                          setState(() => _model = model);
+                          ReadAlongSettings.setModel(model);
+                        },
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          _reachable!
-                              ? l.readAlongServerConnected
-                              : l.readAlongServerUnreachable,
-                          style: tt.bodyMedium?.copyWith(
-                            color: _reachable! ? Colors.green : cs.error,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: cs.surfaceContainerHigh,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(Icons.lock_open_rounded,
-                          size: 18, color: cs.primary),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          l.readAlongServerNoAuthNote,
-                          style: tt.bodySmall?.copyWith(
-                              color: cs.onSurfaceVariant, height: 1.4),
-                        ),
-                      ),
-                    ],
-                  ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                OutlinedButton.icon(
+                  onPressed: _clearQueue,
+                  icon: const Icon(Icons.playlist_remove_rounded),
+                  label: Text(l.readAlongClearQueue),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  l.readAlongServerNoAuthNote,
+                  style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                 ),
               ],
             ),

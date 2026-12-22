@@ -1,0 +1,291 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'local_media_grouping.dart';
+import 'mp4_chapters.dart';
+
+class LocalTrack {
+  const LocalTrack({required this.uri, required this.duration});
+  final String uri;
+  final double duration;
+
+  Map<String, dynamic> toJson() => {'uri': uri, 'duration': duration};
+  factory LocalTrack.fromJson(Map<String, dynamic> j) => LocalTrack(
+      uri: j['uri'] as String, duration: (j['duration'] as num).toDouble());
+}
+
+class LocalBook {
+  const LocalBook({
+    required this.id,
+    required this.title,
+    required this.author,
+    required this.tracks,
+    required this.chapters,
+    required this.source,
+    this.coverPath,
+  });
+
+  final String id;
+  final String title;
+  final String author;
+  final List<LocalTrack> tracks;
+  final List<Map<String, dynamic>> chapters;
+
+  /// The folder (tree URI) this came from, or null for hand-picked files.
+  final String? source;
+  final String? coverPath;
+
+  double get duration => tracks.fold(0, (sum, t) => sum + t.duration);
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'author': author,
+        'tracks': [for (final t in tracks) t.toJson()],
+        'chapters': chapters,
+        'source': source,
+        'coverPath': coverPath,
+      };
+
+  factory LocalBook.fromJson(Map<String, dynamic> j) => LocalBook(
+        id: j['id'] as String,
+        title: j['title'] as String,
+        author: j['author'] as String,
+        tracks: [
+          for (final t in j['tracks'] as List)
+            LocalTrack.fromJson(t as Map<String, dynamic>)
+        ],
+        chapters: [
+          for (final c in j['chapters'] as List) c as Map<String, dynamic>
+        ],
+        source: j['source'] as String?,
+        coverPath: j['coverPath'] as String?,
+      );
+}
+
+/// Audiobooks stored on the phone, added by the user. Entirely independent of
+/// any Audiobookshelf server: nothing here is ever sent to one.
+///
+/// Android only. Files are read in place through the Storage Access Framework,
+/// so nothing is copied and no storage permission is needed.
+class LocalMediaService extends ChangeNotifier {
+  LocalMediaService._();
+  static final LocalMediaService _instance = LocalMediaService._();
+  factory LocalMediaService() => _instance;
+
+  static const _channel = MethodChannel('com.absorb.local_media');
+  static const _booksPref = 'local_media_books';
+  static const idPrefix = 'local_';
+
+  static bool get isSupported => !kIsWeb && Platform.isAndroid;
+
+  /// Local ids stay under 36 characters: longer keys are read as podcast
+  /// "showId-episodeId" pairs elsewhere in the app.
+  static bool isLocalId(String? id) => id != null && id.startsWith(idPrefix);
+
+  final List<LocalBook> _books = [];
+  Future<void>? _loading;
+  bool _busy = false;
+
+  List<LocalBook> get books => List.unmodifiable(_books);
+  bool get busy => _busy;
+
+  LocalBook? bookFor(String id) {
+    for (final b in _books) {
+      if (b.id == id) return b;
+    }
+    return null;
+  }
+
+  Future<void> load() => _loading ??= _load();
+
+  Future<void> _load() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_booksPref);
+    if (raw != null) {
+      try {
+        _books.addAll([
+          for (final b in jsonDecode(raw) as List)
+            LocalBook.fromJson(b as Map<String, dynamic>)
+        ]);
+      } catch (e) {
+        debugPrint('[LocalMedia] could not read library: $e');
+      }
+    }
+    notifyListeners();
+  }
+
+  Future<void> _save() async {
+    _books.sort((a, b) => naturalCompare(a.title, b.title));
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+        _booksPref, jsonEncode([for (final b in _books) b.toJson()]));
+    notifyListeners();
+  }
+
+  /// Lets the user pick a folder and adds the books in it. Returns how many,
+  /// or null if the picker was cancelled.
+  Future<int?> addFolder() async {
+    final tree = await _channel.invokeMethod<String>('pickFolder');
+    if (tree == null) return null;
+    return _import(tree);
+  }
+
+  /// Same, for individually chosen files (needed for the Download folder, which
+  /// Android does not allow an app to be granted as a whole).
+  Future<int?> addFiles() async {
+    final files = await _channel.invokeListMethod<Map>('pickFiles');
+    if (files == null || files.isEmpty) return null;
+    return _withBusy(() => _addScanned(files, null));
+  }
+
+  /// Re-reads every added folder, picking up new and deleted files.
+  Future<void> rescan() async {
+    await load();
+    final folders = {for (final b in _books) b.source}.whereType<String>();
+    for (final tree in folders.toList()) {
+      await _import(tree);
+    }
+  }
+
+  Future<int> _import(String tree) => _withBusy(() async {
+        final files = await _channel
+            .invokeListMethod<Map>('scan', {'treeUri': tree});
+        // An empty answer usually means the folder can't be read right now
+        // (permission lapsed). Keep what we have rather than wiping it.
+        if (files == null || files.isEmpty) return 0;
+        return _addScanned(files, tree);
+      });
+
+  Future<int> _withBusy(Future<int> Function() work) async {
+    await load();
+    _busy = true;
+    notifyListeners();
+    try {
+      return await work();
+    } finally {
+      _busy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<int> _addScanned(List<Map> raw, String? source) async {
+    final files = <ScannedFile>[
+      for (final f in raw)
+        (
+          uri: f['uri'] as String,
+          name: f['name'] as String,
+          folder: (f['folder'] as String?) ?? '',
+          duration: ((f['durationMs'] as num?) ?? 0) / 1000.0,
+          title: f['title'] as String?,
+          album: f['album'] as String?,
+          artist: f['artist'] as String?,
+          track: f['track'] as int?,
+          disc: f['disc'] as int?,
+        )
+    ];
+    final folderCovers = <String, String>{
+      for (final f in raw)
+        if (f['cover'] != null)
+          (f['folder'] as String?) ?? '': f['cover'] as String
+    };
+    final added = <LocalBook>[];
+    for (final group in groupIntoBooks(files, byFolder: source != null)) {
+      final first = group.files.first;
+      final id = '$idPrefix${_hash(first.uri)}';
+      final embedded = <List<Mp4Chapter>>[];
+      for (final f in group.files) {
+        embedded.add(await _chaptersOf(f));
+      }
+      added.add(LocalBook(
+        id: id,
+        title: group.name,
+        author: first.artist ?? '',
+        tracks: [
+          for (final f in group.files)
+            LocalTrack(uri: f.uri, duration: f.duration)
+        ],
+        chapters: buildChapters(group.files, embedded),
+        source: source,
+        coverPath:
+            await _saveCover(id, first.uri, folderCovers[first.folder]),
+      ));
+    }
+    // A rescan replaces what the folder held before.
+    if (source != null) _books.removeWhere((b) => b.source == source);
+    final ids = {for (final b in added) b.id};
+    _books.removeWhere((b) => ids.contains(b.id));
+    _books.addAll(added);
+    await _save();
+    return added.length;
+  }
+
+  Future<List<Mp4Chapter>> _chaptersOf(ScannedFile f) async {
+    final ext = f.name.toLowerCase();
+    if (!ext.endsWith('.m4b') &&
+        !ext.endsWith('.m4a') &&
+        !ext.endsWith('.mp4')) {
+      return const [];
+    }
+    try {
+      final size =
+          await _channel.invokeMethod<int>('fileSize', {'uri': f.uri}) ?? 0;
+      return await readMp4Chapters(
+        (offset, length) async =>
+            await _channel.invokeMethod<Uint8List>('readRange',
+                {'uri': f.uri, 'offset': offset, 'length': length}) ??
+            Uint8List(0),
+        size,
+      );
+    } catch (e) {
+      debugPrint('[LocalMedia] no chapters from ${f.name}: $e');
+      return const [];
+    }
+  }
+
+  Future<String?> _saveCover(String id, String audioUri, String? image) async {
+    try {
+      final docs = await getApplicationDocumentsDirectory();
+      // CoverContentProvider looks here for notification artwork.
+      final path = '${docs.path}/local_covers/$id.jpg';
+      final ok = await _channel.invokeMethod<bool>(
+          'saveCover', {'uri': audioUri, 'image': image, 'outPath': path});
+      return ok == true ? path : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Removes a book from the library. The audio files are never touched.
+  Future<void> remove(String id) async {
+    await load();
+    final cover = bookFor(id)?.coverPath;
+    _books.removeWhere((b) => b.id == id);
+    await _save();
+    if (cover != null) {
+      final file = File(cover);
+      if (await file.exists()) await file.delete();
+    }
+  }
+
+  /// The shape the player expects from a downloaded book's cached session.
+  String? sessionJsonFor(String id) {
+    final book = bookFor(id);
+    if (book == null) return null;
+    return jsonEncode({
+      'duration': book.duration,
+      'chapters': book.chapters,
+      'audioTracks': [for (final t in book.tracks) t.toJson()],
+    });
+  }
+
+  /// Stable across launches, so progress survives a rescan.
+  static String _hash(String value) =>
+      sha1.convert(utf8.encode(value)).toString().substring(0, 16);
+}

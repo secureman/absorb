@@ -1,32 +1,41 @@
-import 'scoped_prefs.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-/// Persisted settings for the self-hosted transcription server
-/// (audiobook-server) that backs read-along.
+/// Settings for read-along transcription, which runs in the app and calls Groq
+/// directly.
+///
+/// Stored under plain (unscoped) keys on purpose: the key belongs to the person,
+/// not to an Audiobookshelf account, local books need it without any account,
+/// and backups only export the keys they list, so it never leaves the device.
 ///
 /// Deliberately separate from the on-device Whisper bookmark feature
 /// (`PlayerSettings.getTranscriptionEnabled`): different feature, same word.
-/// The server needs no auth for its transcribe/jobs/VTT routes, so the base
-/// URL is the only setting. Stored per account via [ScopedPrefs], like the
-/// rest of Absorb's server connections.
 class ReadAlongSettings {
-  static const serverUrlKey = 'readAlongServerUrl';
+  static const apiKeyPref = 'readalong_groq_api_key';
+  static const modelPref = 'readalong_groq_model';
 
-  static String _clean(String url) =>
-      url.trim().replaceAll(RegExp(r'/+$'), '');
+  static const models = ['whisper-large-v3-turbo', 'whisper-large-v3'];
 
-  /// The configured server base URL (no trailing slash), or null when unset.
-  static Future<String?> getServerUrl() async {
-    final v = await ScopedPrefs.getString(serverUrlKey);
-    return (v?.trim().isNotEmpty ?? false) ? _clean(v!) : null;
+  static Future<String?> getApiKey() async {
+    final v = (await SharedPreferences.getInstance()).getString(apiKeyPref);
+    return (v?.trim().isNotEmpty ?? false) ? v!.trim() : null;
   }
 
-  /// Save [url], or clear the setting when it is null/blank.
-  static Future<void> setServerUrl(String? url) async {
-    final v = url?.trim() ?? '';
+  static Future<void> setApiKey(String? key) async {
+    final prefs = await SharedPreferences.getInstance();
+    final v = key?.trim() ?? '';
     if (v.isEmpty) {
-      await ScopedPrefs.remove(serverUrlKey);
+      await prefs.remove(apiKeyPref);
     } else {
-      await ScopedPrefs.setString(serverUrlKey, _clean(v));
+      await prefs.setString(apiKeyPref, v);
     }
+  }
+
+  static Future<String> getModel() async {
+    final v = (await SharedPreferences.getInstance()).getString(modelPref);
+    return models.contains(v) ? v! : models.first;
+  }
+
+  static Future<void> setModel(String model) async {
+    await (await SharedPreferences.getInstance()).setString(modelPref, model);
   }
 }

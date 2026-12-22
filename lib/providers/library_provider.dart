@@ -17,6 +17,7 @@ import '../services/android_auto_service.dart';
 import '../services/carplay_service.dart';
 import '../services/chromecast_service.dart';
 import '../services/bookmark_service.dart';
+import '../services/local_media_service.dart';
 import '../services/metadata_override_service.dart';
 import '../services/session_cache.dart';
 import '../services/socket_service.dart';

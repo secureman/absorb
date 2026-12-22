@@ -1,16 +1,25 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../utils/episode_key.dart';
+import 'api_service.dart';
+import 'book_track_resolver.dart';
+import 'download_service.dart';
+import 'groq_client.dart';
+import 'local_media_service.dart';
 import 'readalong_settings.dart';
+import 'transcription_core.dart';
 
-/// Server-side transcription status for one chapter of a book, as reported
-/// by the audiobook-server's `GET /api/jobs/book/{itemId}` endpoint.
-///
-/// Only chapters that have ever been queued show up in that endpoint; a
-/// book's remaining chapters are implicitly "not started".
+/// Transcription status for one chapter of a book. Only chapters that have been
+/// queued or transcribed have one; the rest are implicitly "not started".
 class ReadAlongChapterStatus {
   const ReadAlongChapterStatus({
     required this.chapterIndex,
@@ -33,20 +42,9 @@ class ReadAlongChapterStatus {
   bool get isError => status == 'error';
   bool get isActive => status == 'pending' || status == 'processing';
 
-  factory ReadAlongChapterStatus.fromJson(Map<String, dynamic> json) {
-    // In-flight progress is 0..1, but the server stores 100.0 on completion.
-    var progress = (json['progress'] as num?)?.toDouble() ?? 0;
-    if (progress > 1) progress /= 100;
-    return ReadAlongChapterStatus(
-      chapterIndex: (json['chapter_index'] as num?)?.toInt() ?? 0,
-      status: (json['status'] as String?) ?? 'error',
-      progress: progress,
-      errorMessage: json['error_message'] as String?,
-    );
-  }
 }
 
-/// Result of fetching a chapter's WebVTT from the audiobook-server.
+/// Result of loading a chapter's WebVTT.
 class ReadAlongVttResult {
   const ReadAlongVttResult._({
     required this.state,
@@ -87,239 +85,442 @@ class ReadAlongTranscribeResult {
   bool get anyEnqueued => enqueued.isNotEmpty;
 }
 
-/// HTTP client for the self-hosted audiobook-server (`github.com/secureman/
-/// audiobook-server`), the transcription backend that produces per-chapter
-/// WebVTT transcripts for read-along.
+/// Read-along transcription, run entirely in the app: cut the chapter into
+/// 16 kHz mono WAV slices with the platform decoders, send each to Groq, and
+/// store the result as WebVTT. This does the job the separate audiobook-server
+/// used to do, so no server has to be running anywhere.
+///
+/// Jobs run one at a time, survive a restart (the queue is persisted and each
+/// finished slice is kept on disk, so a resumed or retried chapter does not pay
+/// for the same audio twice) and stop if the OS kills the app.
 ///
 /// Deliberately NOT called `TranscriptionService` - Absorb already has an
 /// unrelated on-device Whisper service with that name for bookmark notes.
-/// This one talks to the server-side queue and shares Absorb's scoped-prefs
-/// store for its single setting (the server URL); there is no separate
-/// login/connection flow.
 ///
 /// A `ChangeNotifier` so every read-along surface (chapter sheet, book sheet,
-/// progress bars, reader) can share one polling loop and one status cache.
+/// progress bars, reader) shares one status cache.
 class ReadAlongApiClient extends ChangeNotifier {
   ReadAlongApiClient._();
   static final ReadAlongApiClient _instance = ReadAlongApiClient._();
   factory ReadAlongApiClient() => _instance;
 
-  static const serverUrlKey = ReadAlongSettings.serverUrlKey;
+  /// Supplies the signed-in server connection, needed only to fetch a book that
+  /// is neither downloaded nor on the device. Set once from `main`.
+  static ApiService? Function()? apiResolver;
 
-  // -- Server configuration (persisted by [ReadAlongSettings]) -----------
+  static const _queuePref = 'readalong_jobs';
+  static const _decoder = MethodChannel('com.barnabas.absorb/transcription');
 
-  String? _cachedBaseUrl;
-  bool _configLoaded = false;
+  Future<bool> hasApiKey() async => await ReadAlongSettings.getApiKey() != null;
 
-  /// The configured audiobook-server base URL, or null when unset.
-  Future<String?> getServerUrl() async {
-    if (!_configLoaded) {
-      _cachedBaseUrl = await ReadAlongSettings.getServerUrl();
-      _configLoaded = true;
+  // -- State -------------------------------------------------------------
+
+  final Map<String, Map<int, ReadAlongChapterStatus>> _jobs = {};
+  final Set<String> _scanned = {};
+  final List<({String itemId, int chapter})> _queue = [];
+  Future<void>? _loading;
+  bool _working = false;
+  int _clearGeneration = 0;
+
+  /// Cached per-chapter status for [itemId], or null when nothing is known yet.
+  List<ReadAlongChapterStatus>? statusFor(String itemId) =>
+      _jobs[itemId]?.values.toList();
+
+  bool get hasPendingJobs => _queue.isNotEmpty;
+
+  /// Restarts a queue that paused for lack of a server connection.
+  void resume() => _pump();
+
+  Future<bool> _isDownloaded(String itemId) async =>
+      DownloadService().isDownloaded(itemId);
+
+  /// Loads the persisted queue and resumes it. Safe to call repeatedly.
+  Future<void> init() => _loading ??= _load();
+
+  Future<void> _load() async {
+    final prefs = await SharedPreferences.getInstance();
+    for (final line in prefs.getStringList(_queuePref) ?? const <String>[]) {
+      final cut = line.lastIndexOf('|');
+      final chapter = cut < 0 ? null : int.tryParse(line.substring(cut + 1));
+      if (chapter == null) continue;
+      final itemId = line.substring(0, cut);
+      _queue.add((itemId: itemId, chapter: chapter));
+      _set(itemId, chapter, 'pending');
     }
-    return _cachedBaseUrl;
+    _pump();
   }
 
-  bool get isConfigured => _cachedBaseUrl != null;
+  Future<void> _persist() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(
+        _queuePref, [for (final j in _queue) '${j.itemId}|${j.chapter}']);
+  }
 
-  Future<void> setServerUrl(String? url) async {
-    await ReadAlongSettings.setServerUrl(url);
-    _cachedBaseUrl = await ReadAlongSettings.getServerUrl();
-    _configLoaded = true;
-    unawaited(refreshAll());
+  void _set(String itemId, int chapter, String status,
+      {double progress = 0, String? error}) {
+    (_jobs[itemId] ??= {})[chapter] = ReadAlongChapterStatus(
+      chapterIndex: chapter,
+      status: status,
+      progress: progress,
+      errorMessage: error,
+    );
     notifyListeners();
   }
 
-  /// `true` when the configured server answers `GET /api/health`.
-  Future<bool> checkHealth() async {
-    try {
-      final base = await getServerUrl();
-      if (base == null) return false;
-      final res = await http
-          .get(_apiUri(base, '/health'))
-          .timeout(const Duration(seconds: 8));
-      return res.statusCode == 200;
-    } catch (_) {
-      return false;
-    }
-  }
+  /// Makes [itemId]'s finished transcripts show up in [statusFor].
+  void startMonitoring(String itemId) => unawaited(refreshBook(itemId));
 
-  // -- HTTP plumbing -----------------------------------------------------
-
-  Uri _apiUri(String base, String path) =>
-      Uri.parse('${base.replaceAll(RegExp(r'/+$'), '')}/api$path');
-
-  Future<http.Response> _get(String path) async {
-    final base = await getServerUrl();
-    if (base == null) throw StateError('Read-along server not configured');
-    return http.get(_apiUri(base, path));
-  }
-
-  Future<http.Response> _post(String path, Map<String, dynamic> body) async {
-    final base = await getServerUrl();
-    if (base == null) throw StateError('Read-along server not configured');
-    return http.post(
-      _apiUri(base, path),
-      headers: const {'Content-Type': 'application/json'},
-      body: jsonEncode(body),
-    );
-  }
-
-  // -- Per-book status cache + shared polling loop -----------------------
-
-  final Map<String, List<ReadAlongChapterStatus>> _statusByBook = {};
-  final Map<String, bool> _monitoredBookActive = {};
-  final Set<String> _monitoredBooks = {};
-  Timer? _pollTimer;
-  static const _pollInterval = Duration(seconds: 2);
-
-  /// Cached per-chapter status for [itemId], or null when the server has
-  /// never been asked about this book (or isn't configured).
-  List<ReadAlongChapterStatus>? statusFor(String itemId) =>
-      _statusByBook[itemId];
-
-  Map<String, List<ReadAlongChapterStatus>> get statusByBook => _statusByBook;
-
-  bool get isPolling => _pollTimer != null;
-
-  /// Start polling + caching status for [itemId]. Safe to call from any
-  /// widget that surfaces per-chapter transcription state; the loop is
-  /// shared and stops itself when nothing active remains.
-  void startMonitoring(String itemId) {
-    _monitoredBooks.add(itemId);
-    _pollTimer ??= Timer.periodic(_pollInterval, (_) => refreshAll());
-    unawaited(refreshBook(itemId));
-  }
-
-  /// Undo [startMonitoring] (sheet closed, card disposed, etc.).
-  void stopMonitoring(String itemId) {
-    _monitoredBooks.remove(itemId);
-    _monitoredBookActive.remove(itemId);
-    if (_monitoredBooks.isEmpty) {
-      _pollTimer?.cancel();
-      _pollTimer = null;
-    }
-  }
-
-  Future<void> refreshAll() async {
-    for (final itemId in List.of(_monitoredBooks)) {
-      try {
-        await refreshBook(itemId);
-      } catch (_) {}
-    }
-    // Self-stop: no book still has pending/processing chapters - no point
-    // keeping the timer warm. Completed statuses stay cached for overlays.
-    final anyActive = _monitoredBookActive.values.any((a) => a);
-    if (!anyActive && _monitoredBooks.isNotEmpty) {
-      _pollTimer?.cancel();
-      _pollTimer = null;
-    }
-  }
+  /// Kept so callers can pair it with [startMonitoring]; nothing to release.
+  void stopMonitoring(String itemId) {}
 
   Future<void> refreshBook(String itemId) async {
-    try {
-      final res = await _get('/jobs/book/$itemId');
-      if (res.statusCode != 200) return;
-      final data = jsonDecode(res.body) as Map<String, dynamic>;
-      final chapters = ((data['chapters'] as List<dynamic>?) ?? const [])
-          .whereType<Map<String, dynamic>>()
-          .map(ReadAlongChapterStatus.fromJson)
-          .toList();
-      _statusByBook[itemId] = chapters;
-      _monitoredBookActive[itemId] = chapters.any((c) => c.isActive);
-      notifyListeners();
-    } catch (e) {
-      debugPrint('[ReadAlong] refreshBook failed for $itemId: $e');
+    await init();
+    if (!_scanned.add(itemId)) return;
+    final dir = await _bookDir(itemId);
+    if (!await dir.exists()) return;
+    final name = RegExp(r'chapter_(\d+)\.vtt$');
+    await for (final file in dir.list()) {
+      final m = name.firstMatch(file.path);
+      if (m == null) continue;
+      final chapter = int.parse(m.group(1)!);
+      if (_jobs[itemId]?[chapter]?.isActive != true) {
+        _set(itemId, chapter, 'done', progress: 1);
+      }
     }
   }
 
   // -- Transcribe actions ------------------------------------------------
 
-  Future<ReadAlongTranscribeResult?> transcribeBook(String itemId) =>
-      _transcribe(itemId, mode: 'full');
+  Future<ReadAlongTranscribeResult?> transcribeBook(String itemId) async {
+    try {
+      final book = await _resolveChapters(itemId);
+      return _enqueue(itemId, [for (var i = 0; i < book.length; i++) i]);
+    } catch (e) {
+      debugPrint('[ReadAlong] transcribeBook failed: $e');
+      return null;
+    }
+  }
 
   Future<ReadAlongTranscribeResult?> transcribeChapter(
     String itemId,
     int chapterIndex,
   ) =>
-      _transcribe(itemId, mode: 'chapter', chapterIndex: chapterIndex);
+      _enqueue(itemId, [chapterIndex], first: true);
 
-  /// Queue several chapters at once. Uses mode `custom` with an explicit
-  /// `chapters` list — the server's `range` mode is unreachable dead code
-  /// (`routers/transcribe.py` returns before its from_chapter/count block),
-  /// so a multi-chapter selection must go through `custom`.
   Future<ReadAlongTranscribeResult?> transcribeChapters(
     String itemId,
     List<int> chapterIndices,
   ) =>
-      _transcribe(itemId, mode: 'custom', chapters: chapterIndices);
+      _enqueue(itemId, chapterIndices);
 
-  Future<ReadAlongTranscribeResult?> _transcribe(
-    String itemId, {
-    required String mode,
-    int? chapterIndex,
-    List<int>? chapters,
+  Future<ReadAlongTranscribeResult?> _enqueue(
+    String itemId,
+    List<int> chapters, {
+    bool first = false,
   }) async {
-    try {
-      final res = await _post('/transcribe', {
-        'abs_item_id': itemId,
-        'mode': mode,
-        if (chapterIndex != null) 'chapter_index': chapterIndex,
-        if (chapters != null) 'chapters': chapters,
-      });
-      if (res.statusCode < 200 || res.statusCode >= 300) {
-        debugPrint('[ReadAlong] transcribe failed: HTTP ${res.statusCode}');
-        return null;
+    await init();
+    if (!await hasApiKey()) return null;
+    await refreshBook(itemId);
+    final enqueued = <int>[];
+    final done = <int>[];
+    for (final chapter in chapters) {
+      if (await (await _vttFile(itemId, chapter)).exists()) {
+        done.add(chapter);
+        continue;
       }
-      final data = jsonDecode(res.body) as Map<String, dynamic>;
-      final result = ReadAlongTranscribeResult(
-        enqueued: ((data['enqueued'] as List<dynamic>?) ?? const [])
-            .whereType<num>()
-            .map((e) => e.toInt())
-            .toList(),
-        alreadyDone: ((data['already_done'] as List<dynamic>?) ?? const [])
-            .whereType<num>()
-            .map((e) => e.toInt())
-            .toList(),
-      );
-      // Kick a refresh so queued work appears immediately.
-      startMonitoring(itemId);
-      return result;
-    } catch (e) {
-      debugPrint('[ReadAlong] transcribe error: $e');
-      return null;
+      final job = (itemId: itemId, chapter: chapter);
+      final running = _jobs[itemId]?[chapter]?.status == 'processing';
+      if (!running) {
+        // A single explicit request jumps a queued whole-book job. The head of
+        // the queue is the one running, so go in just behind it.
+        if (first) {
+          _queue.remove(job);
+          _queue.insert(_working && _queue.isNotEmpty ? 1 : 0, job);
+        } else if (!_queue.contains(job)) {
+          _queue.add(job);
+        }
+        _set(itemId, chapter, 'pending');
+      }
+      enqueued.add(chapter);
     }
+    await _persist();
+    _pump();
+    return ReadAlongTranscribeResult(enqueued: enqueued, alreadyDone: done);
   }
 
-  // -- VTT fetch ---------------------------------------------------------
+  /// Drops everything waiting, including the chapter in progress.
+  Future<void> clearQueue() async {
+    await init();
+    _clearGeneration++;
+    for (final job in _queue) {
+      _jobs[job.itemId]?.remove(job.chapter);
+    }
+    _queue.clear();
+    await _persist();
+    notifyListeners();
+  }
 
-  /// Fetches the WebVTT for one chapter. The server returns the raw VTT on
-  /// 200, `{"status":"processing","progress":N}` on 202 while a queued job
-  /// is still running, and 404 when never queued.
-  Future<ReadAlongVttResult> fetchVtt(
-    String itemId,
-    int chapterIndex,
-  ) async {
+  // -- VTT ---------------------------------------------------------------
+
+  Future<Directory> _bookDir(String itemId) async {
+    final base = await getApplicationSupportDirectory();
+    return Directory('${base.path}/readalong/$itemId');
+  }
+
+  Future<File> _vttFile(String itemId, int chapter) async =>
+      File('${(await _bookDir(itemId)).path}/chapter_$chapter.vtt');
+
+  Future<ReadAlongVttResult> fetchVtt(String itemId, int chapterIndex) async {
     try {
-      final res = await _get('/vtt/$itemId/$chapterIndex');
-      if (res.statusCode == 200) {
-        return ReadAlongVttResult.ready(res.body);
+      await init();
+      final file = await _vttFile(itemId, chapterIndex);
+      if (await file.exists()) {
+        return ReadAlongVttResult.ready(await file.readAsString());
       }
-      if (res.statusCode == 202) {
-        double progress = 0;
-        try {
-          final data = jsonDecode(res.body) as Map<String, dynamic>;
-          progress = (data['progress'] as num?)?.toDouble() ?? 0;
-          if (progress > 1) progress /= 100;
-        } catch (_) {}
-        return ReadAlongVttResult.processing(progress);
-      }
-      if (res.statusCode == 404) {
-        return ReadAlongVttResult.notFound();
-      }
-      return ReadAlongVttResult.error('HTTP ${res.statusCode}');
+      final job = _jobs[itemId]?[chapterIndex];
+      if (job == null) return ReadAlongVttResult.notFound();
+      if (job.isActive) return ReadAlongVttResult.processing(job.progress);
+      return ReadAlongVttResult.error(job.errorMessage ?? 'Failed');
     } catch (e) {
       return ReadAlongVttResult.error('$e');
     }
   }
+
+  // -- Worker ------------------------------------------------------------
+
+  void _pump() {
+    if (_working || _queue.isEmpty) return;
+    _working = true;
+    unawaited(_drain());
+  }
+
+  Future<void> _drain() async {
+    try {
+      while (_queue.isNotEmpty) {
+        final job = _queue.first;
+        final generation = _clearGeneration;
+        // A server book can't be fetched before sign-in has finished: wait
+        // (see [resume]) instead of failing and dropping it.
+        if (!LocalMediaService.isLocalId(job.itemId) &&
+            apiResolver?.call() == null &&
+            !await _isDownloaded(job.itemId)) {
+          _set(job.itemId, job.chapter, 'pending');
+          return;
+        }
+        try {
+          _set(job.itemId, job.chapter, 'processing');
+          await _run(job.itemId, job.chapter, generation);
+          if (generation == _clearGeneration) {
+            _set(job.itemId, job.chapter, 'done', progress: 1);
+          }
+        } on _Cancelled {
+          // Cleared by the user.
+        } catch (e, stack) {
+          debugPrint('[ReadAlong] job $job failed: $e\n$stack');
+          if (generation == _clearGeneration) {
+            _set(job.itemId, job.chapter, 'error', error: '$e');
+          }
+        }
+        if (generation == _clearGeneration) _queue.remove(job);
+        await _persist();
+        if (!_queue.any((j) => j.itemId == job.itemId)) {
+          await _dropAudioCache(job.itemId);
+        }
+      }
+    } finally {
+      _working = false;
+    }
+  }
+
+  void _checkCancelled(int generation) {
+    if (generation != _clearGeneration) throw _Cancelled();
+  }
+
+  Future<void> _run(String itemId, int chapter, int generation) async {
+    final key = await ReadAlongSettings.getApiKey();
+    if (key == null) throw StateError('No Groq API key set');
+    final model = await ReadAlongSettings.getModel();
+
+    final chapters = await _resolveChapters(itemId);
+    if (chapter < 0 || chapter >= chapters.length) {
+      throw StateError('Chapter ${chapter + 1} is out of range');
+    }
+    final start = (chapters[chapter]['start'] as num).toDouble();
+    final end = (chapters[chapter]['end'] as num).toDouble();
+
+    final tracks = await _resolveTracks(itemId);
+    final parts = resolveChapterParts(
+        [for (final t in tracks) t.duration], start, end);
+    if (parts.isEmpty) throw StateError('No audio for this chapter');
+    final chunks = planChunks(parts);
+
+    final dir = await _bookDir(itemId);
+    await dir.create(recursive: true);
+    final temp = await getTemporaryDirectory();
+
+    final words = <SpokenWord>[];
+    final saved = <File>[];
+    for (var i = 0; i < chunks.length; i++) {
+      _checkCancelled(generation);
+      final chunk = chunks[i];
+      // Keyed by the slice itself, so a changed chapter layout can't reuse it.
+      final cache = File('${dir.path}/chapter_$chapter'
+          '.${chunk.offset.round()}-${chunk.extractLength.round()}.json');
+      List<SpokenWord> heard;
+      if (await cache.exists()) {
+        heard = parseWhisperWords(
+            jsonDecode(await cache.readAsString()) as Map<String, dynamic>);
+      } else {
+        final source =
+            await _localSource(itemId, parts[chunk.part].track, tracks);
+        final wav = '${temp.path}/readalong_${itemId}_${chapter}_$i.wav';
+        try {
+          final ok = await _decoder.invokeMethod<bool>('extractWav', {
+            'sourcePath': source,
+            'startSeconds': chunk.extractStart,
+            'durationSeconds': chunk.extractLength,
+            'outPath': wav,
+          });
+          if (ok != true) throw StateError('Could not decode the audio');
+          heard = await _transcribeWithRetry(key, model, wav, generation);
+        } finally {
+          final file = File(wav);
+          if (await file.exists()) await file.delete();
+        }
+        await cache.writeAsString(jsonEncode({
+          'words': [
+            for (final w in heard)
+              {'word': w.word, 'start': w.start, 'end': w.end}
+          ]
+        }));
+      }
+      saved.add(cache);
+      words.addAll(wordsForChunk(chunk, heard, isLast: i == chunks.length - 1));
+      _set(itemId, chapter, 'processing', progress: (i + 1) / chunks.length);
+    }
+
+    _checkCancelled(generation);
+    if (words.isEmpty) {
+      for (final f in saved) {
+        await f.delete();
+      }
+      throw StateError('No speech was recognised in this chapter');
+    }
+    // Write beside, then rename: a half-written file must never look finished.
+    final target = await _vttFile(itemId, chapter);
+    final partial = File('${target.path}.part');
+    await partial.writeAsString(buildVtt(words), flush: true);
+    await partial.rename(target.path);
+    for (final f in saved) {
+      await f.delete();
+    }
+  }
+
+  /// Waits out rate limits (Groq's free tier caps audio per hour) rather than
+  /// failing a long chapter halfway.
+  Future<List<SpokenWord>> _transcribeWithRetry(
+      String key, String model, String wav, int generation) async {
+    var waited = Duration.zero;
+    var failures = 0;
+    while (true) {
+      try {
+        return await GroqClient.transcribe(
+            key: key, model: model, wavPath: wav);
+      } on GroqException catch (e) {
+        final delay = e.retryAfter;
+        if (delay == null) rethrow;
+        waited += delay;
+        failures++;
+        if (failures > 8 || waited > const Duration(hours: 2)) rethrow;
+        debugPrint('[ReadAlong] $e - retrying in ${delay.inSeconds}s');
+        for (var left = delay.inSeconds; left > 0; left -= 2) {
+          _checkCancelled(generation);
+          await Future<void>.delayed(const Duration(seconds: 2));
+        }
+      }
+    }
+  }
+
+  // -- Where the chapters and audio come from ----------------------------
+
+  Future<List<Map<String, dynamic>>> _resolveChapters(String itemId) async {
+    List<dynamic>? chapters;
+    if (LocalMediaService.isLocalId(itemId)) {
+      await LocalMediaService().load();
+      chapters = LocalMediaService().bookFor(itemId)?.chapters;
+    } else {
+      final cached = DownloadService().getCachedSessionData(itemId);
+      if (cached != null) {
+        try {
+          chapters = (jsonDecode(cached) as Map)['chapters'] as List<dynamic>?;
+        } catch (_) {}
+      }
+      if (chapters == null || chapters.isEmpty) {
+        final item = await apiResolver
+            ?.call()
+            ?.getLibraryItem(splitEpisodeKey(itemId).itemId);
+        chapters = (item?['media'] as Map?)?['chapters'] as List<dynamic>?;
+      }
+    }
+    if (chapters == null || chapters.isEmpty) {
+      throw StateError('This book has no chapters, or is not reachable');
+    }
+    return chapters.cast<Map<String, dynamic>>();
+  }
+
+  Future<List<BookTrack>> _resolveTracks(String itemId) async {
+    if (LocalMediaService.isLocalId(itemId)) {
+      await LocalMediaService().load();
+      final book = LocalMediaService().bookFor(itemId);
+      if (book == null) throw StateError('This book was removed');
+      return [
+        for (final t in book.tracks)
+          (source: t.uri, duration: t.duration, local: true)
+      ];
+    }
+    final tracks =
+        await BookTrackResolver.resolve(itemId, apiResolver?.call());
+    if (tracks == null || tracks.isEmpty) {
+      throw StateError('Could not reach the audio for this book');
+    }
+    return tracks;
+  }
+
+  Future<Directory> _audioCache(String itemId) async => Directory(
+      '${(await getTemporaryDirectory()).path}/readalong_audio/$itemId');
+
+  Future<void> _dropAudioCache(String itemId) async {
+    final dir = await _audioCache(itemId);
+    if (await dir.exists()) await dir.delete(recursive: true);
+  }
+
+  /// A path the native decoder can open. Server books that aren't downloaded
+  /// are fetched once, with the account's headers, and removed when the book
+  /// has nothing left queued.
+  Future<String> _localSource(
+      String itemId, int index, List<BookTrack> tracks) async {
+    final track = tracks[index];
+    if (track.local) return track.source;
+    final dir = await _audioCache(itemId);
+    final target = File('${dir.path}/track_$index');
+    if (await target.exists()) return target.path;
+    await dir.create(recursive: true);
+    final partial = File('${target.path}.part');
+    final client = http.Client();
+    try {
+      final request = http.Request('GET', Uri.parse(track.source))
+        ..headers.addAll(apiResolver?.call()?.mediaHeaders ?? const {});
+      final response = await client.send(request);
+      if (response.statusCode != 200) {
+        throw StateError('Audio download failed: HTTP ${response.statusCode}');
+      }
+      await response.stream.pipe(partial.openWrite());
+      await partial.rename(target.path);
+    } finally {
+      client.close();
+    }
+    return target.path;
+  }
 }
+
+class _Cancelled implements Exception {}

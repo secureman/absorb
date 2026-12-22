@@ -7,6 +7,7 @@ import '../providers/library_provider.dart';
 import '../services/audio_player_service.dart';
 import '../services/chromecast_service.dart';
 import '../services/download_service.dart';
+import '../services/local_media_service.dart';
 import '../services/queue_download_policy.dart';
 import '../services/scoped_prefs.dart';
 import '../widgets/absorb_page_header.dart';
@@ -232,7 +233,9 @@ class _AbsorbingScreenState extends State<AbsorbingScreen> {
       final wasEpisodeId = _lastPlayingEpisodeId;
       _lastPlayingId = _player.currentItemId;
       _lastPlayingEpisodeId = _player.currentEpisodeId;
-      if (_player.hasBook) {
+      if (LocalMediaService.isLocalId(_player.currentItemId)) {
+        // Device books have their own screen and never join this list.
+      } else if (_player.hasBook) {
         // If this item was previously removed from Absorbing, un-block it now
         // that the user has explicitly played it again.
         final lib = context.read<LibraryProvider>();
@@ -257,7 +260,9 @@ class _AbsorbingScreenState extends State<AbsorbingScreen> {
           lib.moveAbsorbingToFront(playingKey);
         }
         WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToActiveCard());
-      } else if (wasPlayingId != null && !_isSyncing) {
+      } else if (wasPlayingId != null &&
+          !LocalMediaService.isLocalId(wasPlayingId) &&
+          !_isSyncing) {
         // Playback stopped — keep this item at the front of the list.
         // Don't call markFinishedLocally here: actual completion is handled
         // by _onBookFinishedCallback, which fires from the player service.

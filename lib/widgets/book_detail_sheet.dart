@@ -299,9 +299,9 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
       return;
     }
     final client = ReadAlongApiClient();
-    final url = await client.getServerUrl();
+    final hasKey = await client.hasApiKey();
     if (!context.mounted) return;
-    if (url == null) {
+    if (!hasKey) {
       await showReadAlongConfigSheet(context);
       return;
     }

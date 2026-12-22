@@ -101,6 +101,7 @@ class CoverContentProvider : ContentProvider() {
     // ── Server fetch + cache ──
 
     private fun fetchAndCache(context: android.content.Context, itemId: String): File? {
+        if (itemId.startsWith("local_")) return null
         try {
             val prefs = context.getSharedPreferences(
                 "FlutterSharedPreferences", android.content.Context.MODE_PRIVATE
@@ -275,6 +276,13 @@ class CoverContentProvider : ContentProvider() {
     }
 
     private fun findCoverFile(context: android.content.Context, itemId: String): File? {
+        // Books added from the device keep their art beside the app documents.
+        if (itemId.startsWith("local_")) {
+            val local = context.filesDir?.parentFile
+                ?.let { File(it, "app_flutter/local_covers/$itemId.jpg") }
+            return local?.takeIf { it.exists() }
+        }
+
         // Check custom download path first (stored in SharedPreferences)
         val prefs = context.getSharedPreferences("FlutterSharedPreferences", android.content.Context.MODE_PRIVATE)
         val customPath = prefs.getString("flutter.custom_download_path", null)

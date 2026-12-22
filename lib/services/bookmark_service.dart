@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../utils/episode_key.dart';
 import 'api_service.dart';
+import 'local_media_service.dart';
 import 'scoped_prefs.dart';
 import 'settings_sync_service.dart';
 import 'user_account_service.dart';
@@ -254,6 +255,8 @@ class BookmarkService {
 
     await _ensureHydrated();
 
+    if (LocalMediaService.isLocalId(itemId)) return bookmark;
+
     if (isEpisodeKey(itemId)) {
       SettingsSyncService().noteLocalChange();
       return bookmark;
@@ -284,6 +287,7 @@ class BookmarkService {
     String? note,
     ApiService? api,
   }) async {
+    if (LocalMediaService.isLocalId(itemId)) return;
     final key = '$_keyPrefix$itemId';
     final stored = await ScopedPrefs.getStringList(key);
 
@@ -330,6 +334,7 @@ class BookmarkService {
     required double newPositionSeconds,
     ApiService? api,
   }) async {
+    if (LocalMediaService.isLocalId(itemId)) return;
     final newPos = newPositionSeconds < 0 ? 0.0 : newPositionSeconds;
     final key = '$_keyPrefix$itemId';
     final stored = await ScopedPrefs.getStringList(key);
@@ -398,6 +403,7 @@ class BookmarkService {
     required String bookmarkId,
     ApiService? api,
   }) async {
+    if (LocalMediaService.isLocalId(itemId)) return;
     final key = '$_keyPrefix$itemId';
     final stored = await ScopedPrefs.getStringList(key);
 
@@ -460,7 +466,7 @@ class BookmarkService {
     // Episode bookmarks never reach the server, so there is nothing to merge -
     // and an empty server list here would read as "deleted everywhere" and
     // wipe them.
-    if (isEpisodeKey(itemId)) return;
+    if (isEpisodeKey(itemId) || LocalMediaService.isLocalId(itemId)) return;
     try {
       await _ensureHydrated();
 

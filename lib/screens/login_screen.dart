@@ -18,6 +18,8 @@ import '../widgets/absorb_wave_icon.dart';
 import '../widgets/overlay_toast.dart';
 import '../widgets/setup_link_login.dart';
 import '../services/audio_player_service.dart';
+import '../services/local_media_service.dart';
+import 'local_media_screen.dart';
 import '../main.dart' show applyTrustAllCerts, flatNotifier;
 import '../l10n/app_localizations.dart';
 import '../services/wording.dart';
@@ -825,7 +827,14 @@ class _LoginScreenState extends State<LoginScreen>
                               onPressed: _pasteLoginLink,
                             ),
                           ],
-                        )
+                        ),
+                        if (LocalMediaService.isSupported)
+                          TextButton.icon(
+                            onPressed: () => Navigator.push(context,
+                                MaterialPageRoute(builder: (_) => const LocalMediaScreen())),
+                            icon: const Icon(Icons.smartphone_rounded, size: 18),
+                            label: Text(l.localMediaTitle),
+                          ),
                       ],
                     ),
                   ),

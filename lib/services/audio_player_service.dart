@@ -20,6 +20,7 @@ import 'external_audio_output_types.dart';
 import 'android_auto_service.dart';
 import 'chromecast_service.dart';
 import 'chapter_lookup.dart';
+import 'local_media_service.dart';
 import 'readalong_api_client.dart';
 import '../models/vtt_cue.dart';
 import '../utils/vtt_parser.dart';
@@ -1598,6 +1599,9 @@ class AudioPlayerService extends ChangeNotifier {
   int? get currentWordIndex => _currentWordIndex;
   double _transcribeProgress = 0;
   double get transcribeProgress => _transcribeProgress;
+  /// Why the current chapter's transcription failed, if it did.
+  String? _transcribeError;
+  String? get transcribeError => _transcribeError;
   String? _vttKey; // "$itemId:$chapterIndex" the loaded cues belong to
   Timer? _vttPollTimer;
   int _vttLoadGeneration = 0;
@@ -1632,7 +1636,7 @@ class AudioPlayerService extends ChangeNotifier {
   }
 
   /// Chapter-relative playhead used for VTT lookups
-  /// (cue timestamps start at 00:00 per chapter on the server).
+  /// (cue timestamps start at 00:00 in each chapter's transcript).
   Duration get chapterPosition {
     final pos = position;
     final relMs =
@@ -1642,7 +1646,7 @@ class AudioPlayerService extends ChangeNotifier {
   }
 
   /// (Re)load the transcript for whatever chapter the playhead is in.
-  /// No-op without a configured read-along server. `force` bypasses the
+  /// `force` bypasses the
   /// same-chapter fast path (used by the reader's retry button).
   Future<void> loadVttForCurrentChapter({bool force = false}) async {
     final id = _currentItemId;
@@ -1669,12 +1673,8 @@ class AudioPlayerService extends ChangeNotifier {
     _vttKey = key;
     _vttPollTimer?.cancel();
     _vttPollTimer = null;
+    // No API key check here: existing transcripts must open without one.
     final client = ReadAlongApiClient();
-    if (await client.getServerUrl() == null) {
-      if (generation != _vttLoadGeneration) return;
-      _setVttState(VttReadAlongStatus.notFound);
-      return;
-    }
     _setVttState(VttReadAlongStatus.loading);
     await _fetchVttOnce(client, id, idx, key, generation);
   }
@@ -1689,6 +1689,7 @@ class AudioPlayerService extends ChangeNotifier {
     final res = await client.fetchVtt(id, idx);
     // A newer chapter/item load superseded this fetch — drop the result.
     if (generation != _vttLoadGeneration || _vttKey != key) return;
+    _transcribeError = res.errorMessage;
     if (res.isReady && res.vtt != null) {
       final cues = VttParser.parse(res.vtt!);
       _cues = cues;
@@ -1740,14 +1741,14 @@ class AudioPlayerService extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Ask the server to transcribe the chapter the playhead is in, then
+  /// Queue a transcription of the chapter the playhead is in, then
   /// follow the job through its VTT fetch (transcribing state).
   Future<bool> transcribeCurrentChapter() async {
     final id = _currentItemId;
     final idx = currentChapterIndex;
     if (id == null || idx == null) return false;
     final client = ReadAlongApiClient();
-    if (await client.getServerUrl() == null) return false;
+    if (!await client.hasApiKey()) return false;
     final res = await client.transcribeChapter(id, idx);
     if (res == null) return false;
     unawaited(loadVttForCurrentChapter(force: true));
@@ -2103,6 +2104,7 @@ class AudioPlayerService extends ChangeNotifier {
 
   void _maybePreloadNextBook() {
     if (_nextBookPreloading) return;
+    if (LocalMediaService.isLocalId(_currentItemId)) return;
     if (_preloadedNextBook != null) return;
     if (_activeConcatSource == null) return;
     if (_currentBookTrackCount == 0) return;
@@ -3655,7 +3657,8 @@ class AudioPlayerService extends ChangeNotifier {
   String? get currentEpisodeTitle => _currentEpisodeTitle;
 
   Future<String?> playItem({
-    required ApiService api,
+    // Null only for books from the device (see [LocalMediaService]).
+    required ApiService? api,
     required String itemId,
     required String title,
     required String author,
@@ -3727,7 +3730,20 @@ class AudioPlayerService extends ChangeNotifier {
     }
 
     _isLoadingNewItem = true;
-    _api = api;
+    // Books from the device never talk to a server: with no API held, every
+    // session, progress and finished-state call below is skipped.
+    final isDeviceItem = LocalMediaService.isLocalId(itemId);
+    if (isDeviceItem) {
+      await LocalMediaService().load();
+      // Close out a downloaded book's listening session before switching.
+      await LocalSessionService().finalizeActive();
+      final open = _playbackSessionId;
+      if (open != null && _api != null) {
+        unawaited(_api!.closePlaybackSession(open));
+      }
+      _playbackSessionId = null;
+    }
+    _api = isDeviceItem ? null : api;
     _resetReadAlongForNewItem();
     _currentItemId = itemId;
     _currentEpisodeId = episodeId;
@@ -3735,7 +3751,7 @@ class AudioPlayerService extends ChangeNotifier {
     debugPrint(
       '[SkipDebug] playItem libraryId=$libraryId (item=$itemId ep=$episodeId)',
     );
-    _resolveMissingLibraryId(itemId, episodeId);
+    if (!isDeviceItem) _resolveMissingLibraryId(itemId, episodeId);
     _syncNotifSkipCache();
     // Reset local-session mode for every new play; _playFromLocal re-enables it
     // for downloaded items. Without this it leaks from a prior downloaded play
@@ -3759,7 +3775,10 @@ class AudioPlayerService extends ChangeNotifier {
 
     // Notify rolling download listener that a new item is playing
     try {
-      await _onPlayStartedCallback?.call(progressKey, totalDuration);
+      // The callback feeds server-side lists and auto-downloads.
+      if (!isDeviceItem) {
+        await _onPlayStartedCallback?.call(progressKey, totalDuration);
+      }
     } catch (e) {
       debugPrint('[Player] Playback-start preparation failed: $e');
     }
@@ -3850,7 +3869,7 @@ class AudioPlayerService extends ChangeNotifier {
 
     // Check if downloaded — play locally
     String? result;
-    if (_downloadService.isDownloaded(progressKey)) {
+    if (isDeviceItem || _downloadService.isDownloaded(progressKey)) {
       result = await _playFromLocal(
         progressKey,
         title,
@@ -3863,6 +3882,7 @@ class AudioPlayerService extends ChangeNotifier {
         loadOnly,
       );
     } else {
+      final server = api!;
       // Check manual offline — don't stream from server
       final prefs = await SharedPreferences.getInstance();
       final manualOffline = prefs.getBool('manual_offline_mode') ?? false;
@@ -3890,8 +3910,8 @@ class AudioPlayerService extends ChangeNotifier {
         // The in-flight POST is handed to the background refresh either way
         // so a second session is never opened.
         final pendingSession = episodeId != null
-            ? api.startEpisodePlaybackSession(itemId, episodeId)
-            : api.startPlaybackSession(itemId);
+            ? server.startEpisodePlaybackSession(itemId, episodeId)
+            : server.startPlaybackSession(itemId);
         final raceWindow =
             fromUi ? _serverPositionCheckCap : _sessionRaceWindow;
         Map<String, dynamic>? racedSession;
@@ -3905,7 +3925,7 @@ class AudioPlayerService extends ChangeNotifier {
             '[Player] Session answered within the race window - using fresh path',
           );
           result = await _playFromServer(
-            api,
+            server,
             itemId,
             title,
             author,
@@ -3918,7 +3938,7 @@ class AudioPlayerService extends ChangeNotifier {
           );
         } else {
           result = await _playFromSessionCache(
-            api,
+            server,
             itemId,
             title,
             author,
@@ -3941,7 +3961,7 @@ class AudioPlayerService extends ChangeNotifier {
               lateSession = await pendingSession;
             } catch (_) {}
             result = await _playFromServer(
-              api,
+              server,
               itemId,
               title,
               author,
@@ -3957,7 +3977,7 @@ class AudioPlayerService extends ChangeNotifier {
       } else {
         // No cache - stream from server
         result = await _playFromServer(
-          api,
+          server,
           itemId,
           title,
           author,
@@ -3975,7 +3995,7 @@ class AudioPlayerService extends ChangeNotifier {
     notifyListeners();
 
     if (result == null && playbackGeneration == _playbackGeneration) {
-      _onPlaybackStateChangedCallback?.call(true);
+      if (!isDeviceItem) _onPlaybackStateChangedCallback?.call(true);
       // Auto-navigate to Absorbing tab when an episode starts playing.
       if (episodeId != null) _onEpisodePlayStartedCallback?.call();
     }
@@ -4220,7 +4240,8 @@ class AudioPlayerService extends ChangeNotifier {
     // /play session. Position still syncs through /me/progress; here we only
     // reconcile the start position against the server's saved progress (when
     // online) the way the /play response used to, sourced from GET /me/progress.
-    _localSessionMode = true;
+    final isDeviceItem = LocalMediaService.isLocalId(itemId);
+    _localSessionMode = !isDeviceItem;
     _logEvent(PlaybackEventType.sessionStart, detail: 'local-session');
     // `itemId` here is the progress key (already `id-episodeId` for a podcast),
     // so build the key from the raw parts to avoid double-appending the episode.
@@ -4308,15 +4329,21 @@ class AudioPlayerService extends ChangeNotifier {
       );
     }
 
-    final localPaths = _downloadService.getLocalPaths(itemId);
+    final localPaths = isDeviceItem
+        ? LocalMediaService().bookFor(itemId)?.tracks.map((t) => t.uri).toList()
+        : _downloadService.getLocalPaths(itemId);
     if (localPaths == null || localPaths.isEmpty) {
       debugPrint('[Player] No local files found');
       _clearState();
-      return 'Downloaded files not found - try re-downloading';
+      return isDeviceItem
+          ? 'This book is no longer in your device library'
+          : 'Downloaded files not found - try re-downloading';
     }
 
     // Get cached session data for track durations (and chapters if needed)
-    final cachedJson = _downloadService.getCachedSessionData(itemId);
+    final cachedJson = isDeviceItem
+        ? LocalMediaService().sessionJsonFor(itemId)
+        : _downloadService.getCachedSessionData(itemId);
     List<dynamic>? audioTracks;
     if (cachedJson != null) {
       try {
@@ -4467,7 +4494,7 @@ class AudioPlayerService extends ChangeNotifier {
       _scheduleAudioDiagnostics('local');
       notifyListeners();
       _setupSync();
-      await LocalSessionService().beginSession(
+      if (!isDeviceItem) await LocalSessionService().beginSession(
         progressKey: pKey,
         libraryItemId: _currentItemId!,
         episodeId: _currentEpisodeId,
@@ -6428,7 +6455,9 @@ class AudioPlayerService extends ChangeNotifier {
     // Notify LibraryProvider before clearing state so it can update isFinished locally.
     if (itemId != null) {
       final key = episodeId != null ? '$itemId-$episodeId' : itemId;
-      if (_onBookFinishedCallback != null) {
+      if (LocalMediaService.isLocalId(key)) {
+        // Nothing server-side to update or auto-advance to.
+      } else if (_onBookFinishedCallback != null) {
         _onBookFinishedCallback!(key);
       } else {
         _pendingBookFinishedKey = key;
@@ -6526,6 +6555,8 @@ class AudioPlayerService extends ChangeNotifier {
   /// while paused; [play] restarts the clock).
   Future<void> _accrueListening(Duration absolutePos) async {
     if (_currentItemId == null) return;
+    // Listening stats live on the server; device books are not reported.
+    if (LocalMediaService.isLocalId(_currentItemId)) return;
     final now = DateTime.now();
     final delta = now.difference(_lastAccrual).inSeconds;
     if (delta <= 0) return;
@@ -6791,7 +6822,8 @@ class AudioPlayerService extends ChangeNotifier {
     if (pendingSession != null) {
       _pendingLoadOnlySession = null;
       if (_currentItemId == pendingSession.itemId) {
-        await LocalSessionService().beginSession(
+        if (!LocalMediaService.isLocalId(pendingSession.itemId))
+          await LocalSessionService().beginSession(
           progressKey: pendingSession.progressKey,
           libraryItemId: pendingSession.itemId,
           episodeId: pendingSession.episodeId,
@@ -6896,7 +6928,7 @@ class AudioPlayerService extends ChangeNotifier {
     // playback instead of just calling play() on an empty player.
     if (_player?.processingState == ProcessingState.idle &&
         _currentItemId != null &&
-        _api != null) {
+        (_api != null || LocalMediaService.isLocalId(_currentItemId))) {
       // Cap re-inits within a window so a book the engine can't start doesn't
       // spin here forever, hammering the server with fresh play sessions.
       final now = DateTime.now();
@@ -6917,7 +6949,7 @@ class AudioPlayerService extends ChangeNotifier {
         '[Player] Player is idle on resume - re-initializing playback for $_currentItemId (attempt $_idleReinitCount)',
       );
       playItem(
-        api: _api!,
+        api: _api,
         itemId: _currentItemId!,
         title: _currentTitle ?? '',
         author: _currentAuthor ?? '',

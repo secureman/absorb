@@ -42,6 +42,8 @@ class MainActivity : AudioServiceActivity() {
     private var volumeKeysChannel: MethodChannel? = null
     private var watchVolumeKeys = false
 
+    private var localMedia: LocalMedia? = null
+
     private var equalizer: Equalizer? = null
     private var bassBoost: BassBoost? = null
     private var virtualizer: Virtualizer? = null
@@ -94,6 +96,10 @@ class MainActivity : AudioServiceActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        localMedia = LocalMedia(this).also {
+            it.register(flutterEngine.dartExecutor.binaryMessenger)
+        }
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
             .setMethodCallHandler { call, result ->
@@ -572,6 +578,13 @@ class MainActivity : AudioServiceActivity() {
         // tap that actually opened the app this time.
         setIntent(intent)
         super.onNewIntent(intent)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (localMedia?.onActivityResult(requestCode, resultCode, data) == true) return
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
     }
 
     override fun onDestroy() {

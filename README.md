@@ -4,6 +4,32 @@
 
 A modern audiobookshelf client with a card-based player experience.
 
+> **This is a fork** of [pounat/absorb](https://github.com/pounat/absorb) by Nathan Poulson, with extra features: read-along transcription with word highlighting, and local (on-device) audiobooks. The install badges and release links further down point to the upstream app, whose builds do **not** include these features. To get them, build this fork (see [Building](#building-this-fork)).
+
+## Fork features
+
+### Read-along with word highlighting
+Open a chapter's transcript and follow the narration as it is read: the current word is highlighted and scrolls with the audio. Tap any word to jump there. Reader themes (dark/light) are configurable.
+
+Transcription runs **inside the app**. No separate server is needed. The app cuts the chapter into short 16 kHz mono slices on the phone, sends each to [Groq](https://console.groq.com)'s Whisper API with word timestamps, and stores the result as WebVTT on the phone.
+
+- Transcribe the chapter you're in, selected chapters, or a whole book.
+- Jobs queue, resume after a restart, and keep finished slices so a retry doesn't pay twice.
+- Works for downloaded, streamed and on-device books.
+- Set it up under **Settings > Advanced > Read-along transcription**: paste your Groq API key, pick a model (`whisper-large-v3-turbo` or `whisper-large-v3`), and use *Test key*.
+- The key stays on the phone and is not included in settings backups. Chapter audio is sent to Groq, subject to its terms and rate limits.
+- Transcripts from the old `audiobook-server` are not carried over; re-transcribe what you need.
+
+### Local media (no server needed)
+Listen to audiobooks stored on your phone, with or without an Audiobookshelf server, even while signed in to one.
+
+- **Settings > Manage downloads area > On this device** (also reachable from the login screen without an account).
+- *Add folder* (scanned recursively; files are read in place, nothing is copied) or *Add files* (for folders Android won't let an app open, such as Downloads).
+- Handles single `.m4b`/`.m4a`/`.mp3` files and multi-file books, with natural file ordering, embedded chapters (MP4 chapter atoms), cover art, and automatic parts for long chapterless files.
+- Full player: seek, skip, chapters, speed, sleep timer, read-along.
+- Progress is saved on the phone only and is never sent to an Audiobookshelf server.
+- Android only.
+
 > **A note on AI:** Absorb is developed by a human with AI assistance (mostly Claude Code) helping write, refactor, and review code. It's not "vibe coded" or auto-generated, every change is reviewed, tested, and shipped intentionally. That said, I'm all in on AI as a development tool. It massively speeds up the work and lets a solo developer ship features and fixes at a pace that wouldn't be possible otherwise. I'm sharing this openly so you know what's behind the app.
 
 ## Screenshots
@@ -103,8 +129,17 @@ Absorb supports Android Auto for browsing and listening from your car. If you ar
 
 ## Requirements
 
-- An [audiobookshelf](https://www.audiobookshelf.org/) server (self-hosted)
+- An [audiobookshelf](https://www.audiobookshelf.org/) server (self-hosted), unless you only play local books
+- A [Groq](https://console.groq.com) API key, only for read-along transcription
 - Android 7.0+ / iOS 16+
+
+## Building this fork
+
+```
+flutter pub get
+flutter build apk --release --flavor github
+# or, for a debug build: flutter build apk --debug --flavor dev
+```
 
 ## License
 

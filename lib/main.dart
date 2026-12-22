@@ -29,6 +29,7 @@ import 'services/sleep_timer_service.dart';
 import 'services/settings_sync_service.dart';
 import 'services/scoped_prefs.dart';
 import 'services/reader_theme_service.dart';
+import 'services/readalong_api_client.dart';
 import 'services/user_account_service.dart';
 import 'services/android_auto_service.dart';
 import 'services/carplay_service.dart';
@@ -665,6 +666,8 @@ class _AuthGateState extends State<AuthGate> {
   }
 
   Future<void> _initServices() async {
+    final auth = context.read<AuthProvider>();
+    ReadAlongApiClient.apiResolver = () => auth.apiService;
     // Load device info before log service so the log header has the real
     // app version and device model instead of fallback values.
     await ApiService.initVersion();
@@ -840,6 +843,15 @@ class _AuthGateState extends State<AuthGate> {
     } catch (e) {
       debugPrint('[Init] Service init failed: $e');
     }
+    // Pick up transcriptions left queued by the last run, once sign-in has
+    // settled (server books need the connection).
+    unawaited(() async {
+      while (auth.isLoading) {
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      }
+      await ReadAlongApiClient().init();
+      ReadAlongApiClient().resume();
+    }());
     debugPrint('[Init] _initServices complete (${sw.elapsedMilliseconds}ms)');
     _servicesReady = true;
     _tryHandleSetupLink();

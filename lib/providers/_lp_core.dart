@@ -14,7 +14,7 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
     notifyListeners();
     final player = AudioPlayerService();
     final itemId = player.currentItemId;
-    if (itemId != null) {
+    if (itemId != null && !LocalMediaService.isLocalId(itemId)) {
       final episodeId = player.currentEpisodeId;
       final playingKey = episodeId == null ? itemId : '$itemId-$episodeId';
       _checkRollingDownloads(playingKey);
@@ -3321,7 +3321,7 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
 
   Future<void> _catchUpQueueAutoDownloads() async {
     final itemId = AudioPlayerService().currentItemId;
-    if (itemId == null) {
+    if (itemId == null || LocalMediaService.isLocalId(itemId)) {
       debugPrint(
           '[QueueDL] stop: nothing is playing, so there is no queue position to download from');
       _queueDownloadPlanGeneration++;

@@ -33,6 +33,8 @@ import '../screens/change_password_screen.dart';
 import '../screens/auth_sessions_screen.dart';
 import '../screens/transcription_settings_screen.dart';
 import '../screens/readalong_server_settings_screen.dart';
+import '../screens/local_media_screen.dart';
+import '../services/local_media_service.dart';
 import '../main.dart' show applyThemeMode, applyTrustAllCerts, applyFlatBackground, applyColorSource, applyManualSeed, applyGradientIntensity, applyUseColorEverywhere, applyEinkModeTheme, applyOrientationLock, localeNotifier, flatNotifier, gradientIntensityNotifier, snappyTransitionsNotifier;
 import '../services/wording.dart';
 import '../utils/share_origin.dart';
@@ -3579,6 +3581,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       onTap: () => Navigator.push(context,
                         MaterialPageRoute(builder: (_) => const DownloadsScreen())),
                     ),
+                    if (LocalMediaService.isSupported) ...[
+                      const Divider(height: 1, indent: 16, endIndent: 16),
+                      ListTile(
+                        leading: Icon(Icons.smartphone_rounded, color: cs.primary),
+                        title: Text(l.localMediaTitle),
+                        subtitle: Text(l.localMediaSubtitle),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.push(context,
+                          MaterialPageRoute(builder: (_) => const LocalMediaScreen())),
+                      ),
+                    ],
                     const Divider(height: 1, indent: 16, endIndent: 16),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),

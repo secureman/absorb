@@ -163,7 +163,7 @@ class _ChaptersSheetBodyState extends State<_ChaptersSheetBody> {
     final itemId = widget.itemId;
     if (itemId == null || _selected.isEmpty || _transcribing) return;
     final client = ReadAlongApiClient();
-    if (await client.getServerUrl() == null) {
+    if (!await client.hasApiKey()) {
       if (!mounted) return;
       await showReadAlongConfigSheet(context);
       return;
@@ -401,9 +401,9 @@ Future<void> _runTranscribeFlow(
   AppLocalizations l,
 ) async {
   final client = ReadAlongApiClient();
-  final url = await client.getServerUrl();
+  final hasKey = await client.hasApiKey();
   if (!context.mounted) return;
-  if (url == null) {
+  if (!hasKey) {
     await showReadAlongConfigSheet(context);
     return;
   }

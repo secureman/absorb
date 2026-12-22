@@ -350,10 +350,25 @@ extension _ReadAlongNotReady on _ReadAlongViewState {
                 ),
                 textAlign: TextAlign.center,
               ),
+              if (player.transcribeError != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  player.transcribeError!,
+                  style: TextStyle(
+                    color: rt.text.withValues(alpha: 0.5),
+                    fontSize: 12,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ],
               const SizedBox(height: 20),
               FilledButton(
-                onPressed: () =>
-                    player.loadVttForCurrentChapter(force: true),
+                // Queues the chapter again; finished slices are reused.
+                onPressed: () async {
+                  if (!await player.transcribeCurrentChapter()) {
+                    await player.loadVttForCurrentChapter(force: true);
+                  }
+                },
                 child: Text(l.readAlongRetry),
               ),
             ],
@@ -444,7 +459,7 @@ class _TranscribeCtaState extends State<_TranscribeCta> {
   Future<void> _run() async {
     if (_busy) return;
     final client = ReadAlongApiClient();
-    if (await client.getServerUrl() == null) {
+    if (!await client.hasApiKey()) {
       if (!mounted) return;
       await showReadAlongConfigSheet(context);
       return;
