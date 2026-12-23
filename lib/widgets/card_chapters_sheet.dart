@@ -4,6 +4,7 @@ import '../l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
 import '../providers/library_provider.dart';
 import '../screens/app_shell.dart';
+import '../services/local_media_service.dart';
 import '../services/audio_player_service.dart';
 import '../services/chromecast_service.dart';
 import '../services/readalong_api_client.dart';
@@ -368,6 +369,18 @@ class _ChaptersSheetBodyState extends State<_ChaptersSheetBody> {
       ));
       if (confirmed != true || !context.mounted) return;
       Navigator.pop(context); // Close chapter sheet first
+      if (LocalMediaService.isLocalId(itemId)) {
+        final book = LocalMediaService().bookFor(itemId);
+        if (book == null) return;
+        await widget.player.playItem(
+          api: null, itemId: itemId,
+          title: book.title, author: book.author, coverUrl: book.coverPath,
+          totalDuration: book.duration, chapters: book.chapters,
+          startTime: start, forceStartTime: true, fromUi: true,
+        );
+        AppShell.goToAbsorbingGlobal();
+        return;
+      }
       final api = context.read<AuthProvider>().apiService;
       if (api == null) return;
       final lib = context.read<LibraryProvider>();

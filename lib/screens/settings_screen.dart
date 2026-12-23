@@ -3589,7 +3589,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         subtitle: Text(l.localMediaSubtitle),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => Navigator.push(context,
-                          MaterialPageRoute(builder: (_) => const LocalMediaScreen())),
+                          MaterialPageRoute(builder: (_) => const LocalMediaScreen(inShell: true))),
                       ),
                     ],
                     const Divider(height: 1, indent: 16, endIndent: 16),

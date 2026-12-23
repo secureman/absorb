@@ -10,6 +10,7 @@ import '../screens/car_mode_screen.dart';
 import '../screens/stats_screen.dart';
 import '../services/api_service.dart';
 import '../services/audio_player_service.dart';
+import '../services/local_media_service.dart';
 import '../services/bookmark_service.dart';
 import '../services/chromecast_service.dart';
 import '../services/download_service.dart';
@@ -1471,6 +1472,26 @@ class _MoreMenuSheetState extends State<MoreMenuSheet> {
 // Shared action delegate for absorbing card & expanded card
 // Eliminates duplicated button/sheet logic between the two.
 // ═══════════════════════════════════════════════════════════════
+
+/// Buttons that need an Audiobookshelf server; a book from the device has none.
+const _serverOnlyButtons = {
+  'bookmarks', 'details', 'cast', 'airplay', 'download', 'notes', 'ebook',
+  'findinebook',
+};
+
+/// The button order to show for [itemId]: unchanged for server items, without
+/// the server-only buttons for a book from the device.
+List<String> buttonOrderFor(String itemId, List<String> order) =>
+    LocalMediaService.isLocalId(itemId)
+        ? [for (final id in order) if (!_serverOnlyButtons.contains(id)) id]
+        : order;
+
+/// Matching count of visible buttons for [buttonOrderFor].
+int visibleCountFor(String itemId, List<String> order, int count) {
+  if (!LocalMediaService.isLocalId(itemId)) return count;
+  final shown = buttonOrderFor(itemId, order).length;
+  return shown == 0 ? 0 : count.clamp(1, shown);
+}
 
 class CardActionDelegate {
   final BuildContext context;

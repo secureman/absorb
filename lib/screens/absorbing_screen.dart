@@ -8,6 +8,7 @@ import '../services/audio_player_service.dart';
 import '../services/chromecast_service.dart';
 import '../services/download_service.dart';
 import '../services/local_media_service.dart';
+import 'local_media_screen.dart';
 import '../services/queue_download_policy.dart';
 import '../services/scoped_prefs.dart';
 import '../widgets/absorb_page_header.dart';
@@ -40,7 +41,8 @@ class AbsorbingScreen extends StatefulWidget {
     final state = globalKey.currentState;
     if (state == null || !state.mounted) return false;
     final lib = context.read<LibraryProvider>();
-    state._showReorderSheet(state.context, lib, state._getAbsorbingBooks(lib));
+    state._showReorderSheet(state.context, lib,
+        state._getAbsorbingBooks(lib).where((b) => b['_local'] != true).toList());
     return true;
   }
 
@@ -89,6 +91,9 @@ class _AbsorbingScreenState extends State<AbsorbingScreen> {
     _lastSeenIsPlaying = _player.isPlaying;
     _player.addListener(_rebuild);
     _cast.addListener(_rebuild);
+    LocalMediaService()
+      ..addListener(_onLocalChanged)
+      ..load();
     PlayerSettings.settingsChanged.addListener(_loadQueueMode);
     _restoreLastFinished();
     _loadMergeLibraries();
@@ -188,6 +193,7 @@ class _AbsorbingScreenState extends State<AbsorbingScreen> {
   void dispose() {
     _player.removeListener(_rebuild);
     _cast.removeListener(_rebuild);
+    LocalMediaService().removeListener(_onLocalChanged);
     PlayerSettings.settingsChanged.removeListener(_loadQueueMode);
     _pageController.dispose();
     super.dispose();
@@ -234,7 +240,9 @@ class _AbsorbingScreenState extends State<AbsorbingScreen> {
       _lastPlayingId = _player.currentItemId;
       _lastPlayingEpisodeId = _player.currentEpisodeId;
       if (LocalMediaService.isLocalId(_player.currentItemId)) {
-        // Device books have their own screen and never join this list.
+        // Device books are not tracked by LibraryProvider; just show the card.
+        WidgetsBinding.instance
+            .addPostFrameCallback((_) => _scrollToActiveCard());
       } else if (_player.hasBook) {
         // If this item was previously removed from Absorbing, un-block it now
         // that the user has explicitly played it again.
@@ -519,7 +527,7 @@ class _AbsorbingScreenState extends State<AbsorbingScreen> {
       activeChapters = _cast.castingChapters;
     }
 
-    if (activeId != null) {
+    if (activeId != null && !LocalMediaService.isLocalId(activeId)) {
       final activeIsPodcast = activeEpId != null;
       // Only show if the active item matches the current library type (or merge is on)
       if (_mergeLibraries || activeIsPodcast == isPod) {
@@ -577,7 +585,20 @@ class _AbsorbingScreenState extends State<AbsorbingScreen> {
       }
     }
 
+    // Books from the device sit with the server's cards. The one playing goes
+    // first; the rest follow the server books.
+    if (LocalMediaService.isSupported) {
+      final local = LocalMediaService().absorbingItems();
+      if (local.isNotEmpty) {
+        final playingLocal = LocalMediaService.isLocalId(_player.currentItemId);
+        return playingLocal ? [...local, ...items] : [...items, ...local];
+      }
+    }
     return items;
+  }
+
+  void _onLocalChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
@@ -637,7 +658,7 @@ class _AbsorbingScreenState extends State<AbsorbingScreen> {
       books = books.where((b) {
         if (activeKey != null && _absorbingKey(b) == activeKey) return true;
         final dlKey = _absorbingKey(b);
-        return dl.isDownloaded(dlKey);
+        return LocalMediaService.isLocalId(dlKey) || dl.isDownloaded(dlKey);
       }).toList();
     }
 
@@ -685,6 +706,25 @@ class _AbsorbingScreenState extends State<AbsorbingScreen> {
           );
 
           final headerActions = <Widget>[
+            if (LocalMediaService.isSupported) ...[
+              GestureDetector(
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const LocalMediaScreen(inShell: true)),
+                ),
+                child: Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: subtleBg,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: subtleBorder),
+                  ),
+                  child: Icon(Icons.smartphone_rounded, size: 18, color: muted),
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
             if (_player.hasBook)
               GestureDetector(
                 onTap: _isSyncing ? null : () => _stopAndRefresh(lib),
@@ -730,10 +770,11 @@ class _AbsorbingScreenState extends State<AbsorbingScreen> {
                       : Icon(Icons.refresh_rounded, size: 18, color: muted),
                 ),
               ),
-            if (books.isNotEmpty) ...[
+            if (books.any((b) => b['_local'] != true)) ...[
               const SizedBox(width: 8),
               GestureDetector(
-                onTap: () => _showReorderSheet(context, lib, books),
+                onTap: () => _showReorderSheet(context, lib,
+                    books.where((b) => b['_local'] != true).toList()),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                   decoration: BoxDecoration(

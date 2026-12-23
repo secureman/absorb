@@ -8866,8 +8866,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get readAlongServerConnected => 'The key works';
 
   @override
-  String get readAlongServerUnreachable =>
-      'Couldn\'t check the key';
+  String get readAlongServerUnreachable => 'Couldn\'t check the key';
 
   @override
   String get readAlongServerNoAuthNote =>
@@ -8927,7 +8926,8 @@ class AppLocalizationsFr extends AppLocalizations {
   String get localMediaRescan => 'Rescan folders';
 
   @override
-  String get localMediaEmpty => 'Add a folder of audiobooks, or pick individual files. No server is needed, and nothing is uploaded to one.';
+  String get localMediaEmpty =>
+      'Add a folder of audiobooks, or pick individual files. No server is needed, and nothing is uploaded to one.';
 
   @override
   String get localMediaNoneFound => 'No audio files found';
@@ -8939,7 +8939,8 @@ class AppLocalizationsFr extends AppLocalizations {
   String get localMediaRemove => 'Remove from library';
 
   @override
-  String get localMediaRemoveContent => 'This removes the book from Absorb. The files on your phone are not deleted.';
+  String get localMediaRemoveContent =>
+      'This removes the book from Absorb. The files on your phone are not deleted.';
 
   @override
   String get localMediaCasting => 'Stop casting to play files from this device';

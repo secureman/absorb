@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'local_media_grouping.dart';
+import 'progress_sync_service.dart';
 import 'mp4_chapters.dart';
 
 class LocalTrack {
@@ -89,9 +90,16 @@ class LocalMediaService extends ChangeNotifier {
   /// "showId-episodeId" pairs elsewhere in the app.
   static bool isLocalId(String? id) => id != null && id.startsWith(idPrefix);
 
+  static const _absorbingPref = 'local_media_absorbing';
+
   final List<LocalBook> _books = [];
   Future<void>? _loading;
   bool _busy = false;
+
+  /// Books shown as cards on the Absorbing screen, most recent first.
+  List<String> _absorbing = [];
+  final Map<String, Map<String, dynamic>> _progress = {};
+  DateTime _lastProgressNotify = DateTime.fromMillisecondsSinceEpoch(0);
 
   List<LocalBook> get books => List.unmodifiable(_books);
   bool get busy => _busy;
@@ -116,6 +124,20 @@ class LocalMediaService extends ChangeNotifier {
         ]);
       } catch (e) {
         debugPrint('[LocalMedia] could not read library: $e');
+      }
+    }
+    _absorbing = prefs.getStringList(_absorbingPref) ?? [];
+    for (final b in _books) {
+      final saved = await ProgressSyncService().getLocal(b.id);
+      if (saved != null) {
+        final time = (saved['currentTime'] as num?)?.toDouble() ?? 0;
+        final total = b.duration;
+        _progress[b.id] = {
+          'progress': total > 0 ? (time / total).clamp(0.0, 1.0) : 0.0,
+          'currentTime': time,
+          'duration': total,
+          'isFinished': total > 0 && time >= total - 5,
+        };
       }
     }
     notifyListeners();
@@ -262,9 +284,73 @@ class LocalMediaService extends ChangeNotifier {
     }
   }
 
+  // -- Absorbing screen ----------------------------------------------------
+
+  /// The books on the Absorbing screen, as the item maps its cards expect.
+  List<Map<String, dynamic>> absorbingItems() => [
+        for (final id in _absorbing)
+          if (bookFor(id) != null) itemFor(bookFor(id)!)
+      ];
+
+  bool isInAbsorbing(String id) => _absorbing.contains(id);
+
+  Future<void> addToAbsorbing(String id) async {
+    await load();
+    if (_absorbing.isNotEmpty && _absorbing.first == id) return;
+    _absorbing = [id, ..._absorbing.where((e) => e != id)];
+    await _saveAbsorbing();
+  }
+
+  Future<void> removeFromAbsorbing(String id) async {
+    await load();
+    if (!_absorbing.remove(id)) return;
+    await _saveAbsorbing();
+  }
+
+  Future<void> _saveAbsorbing() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_absorbingPref, _absorbing);
+    notifyListeners();
+  }
+
+  /// The same shape a server item has, so the Absorbing cards can show it.
+  Map<String, dynamic> itemFor(LocalBook b) => {
+        'id': b.id,
+        '_absorbingKey': b.id,
+        '_local': true,
+        'media': {
+          'duration': b.duration,
+          'chapters': b.chapters,
+          'metadata': {'title': b.title, 'authorName': b.author},
+        },
+      };
+
+  /// `{progress, currentTime, duration, isFinished}` in the server's shape.
+  Map<String, dynamic>? progressFor(String id) => _progress[id];
+
+  /// Called as the player saves its position for a device book.
+  void noteProgress(String id, double currentTime, double duration) {
+    final fraction =
+        duration > 0 ? (currentTime / duration).clamp(0.0, 1.0) : 0.0;
+    _progress[id] = {
+      'progress': fraction,
+      'currentTime': currentTime,
+      'duration': duration,
+      'isFinished': duration > 0 && currentTime >= duration - 5,
+    };
+    // Cards redraw from this; once every few seconds is plenty.
+    final now = DateTime.now();
+    if (now.difference(_lastProgressNotify).inSeconds >= 5) {
+      _lastProgressNotify = now;
+      notifyListeners();
+    }
+  }
+
   /// Removes a book from the library. The audio files are never touched.
   Future<void> remove(String id) async {
     await load();
+    _absorbing.remove(id);
+    await _saveAbsorbing();
     final cover = bookFor(id)?.coverPath;
     _books.removeWhere((b) => b.id == id);
     await _save();

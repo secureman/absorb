@@ -6504,6 +6504,9 @@ class AudioPlayerService extends ChangeNotifier {
       duration: _totalDuration,
       speed: speed,
     );
+    if (LocalMediaService.isLocalId(progressKey)) {
+      LocalMediaService().noteProgress(progressKey, ct, _totalDuration);
+    }
     // _logEvent(PlaybackEventType.syncLocal); // too noisy for history
   }
 

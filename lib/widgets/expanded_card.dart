@@ -8,6 +8,7 @@ import '../l10n/app_localizations.dart';
 import '../utils/cover_accent.dart';
 import '../providers/auth_provider.dart';
 import '../providers/library_provider.dart';
+import '../services/local_media_service.dart';
 import '../services/audio_player_service.dart';
 import '../services/download_service.dart';
 import '../services/chromecast_service.dart';
@@ -497,6 +498,7 @@ class _ExpandedCardState extends State<ExpandedCard> {
   Future<void> _fetchChaptersIfNeeded() async {
     // Fetch the full item when either chapters OR the ebook file is missing
     // from the (often minified) inline item, so the "Read" action works.
+    if (LocalMediaService.isLocalId(_itemId)) return;
     final inlineEbook = _media['ebookFile'] as Map<String, dynamic>?;
     if (_chapters.isNotEmpty && inlineEbook != null) return;
     final auth = context.read<AuthProvider>();
@@ -932,7 +934,7 @@ class _ExpandedCardState extends State<ExpandedCard> {
                                     Padding(
                                       padding: const EdgeInsets.only(bottom: 4),
                                       child: () {
-                                        final showStreaming = !isDownloaded && _isActive;
+                                        final showStreaming = !isDownloaded && _isActive && !LocalMediaService.isLocalId(_itemId);
                                         final showSaved = isDownloaded;
                                         final visible = showSaved || showStreaming;
                                         final streamColor = isDark ? Colors.white.withValues(alpha: 0.5) : cs.onSurface.withValues(alpha: 0.6);
@@ -1128,7 +1130,7 @@ class _ExpandedCardState extends State<ExpandedCard> {
                                       child: ListenableBuilder(
                                         listenable: ChromecastService(),
                                         builder: (context, _) {
-                                          final castActive = ChromecastService().isCasting && !_buttonOrder.take(_visibleButtonCount).contains('cast');
+                                          final castActive = ChromecastService().isCasting && !buttonOrderFor(_itemId, _buttonOrder).take(visibleCountFor(_itemId, _buttonOrder, _buttonVisibleCount)).contains('cast');
                                           return Pressable(
                                             behavior: HitTestBehavior.opaque,
                                             onTap: () => _showMoreMenu(context, accent, tt),
@@ -1329,13 +1331,14 @@ class _ExpandedCardState extends State<ExpandedCard> {
     setState(() => _isStarting = true);
     final auth = context.read<AuthProvider>();
     final api = auth.apiService;
-    if (api == null) { setState(() => _isStarting = false); return; }
+    final isLocal = LocalMediaService.isLocalId(_itemId);
+    if (api == null && !isLocal) { setState(() => _isStarting = false); return; }
     final error = await widget.player.playItem(
-      api: api, itemId: _itemId, title: _title, author: _author,
+      api: isLocal ? null : api, itemId: _itemId, title: _title, author: _author,
       coverUrl: _coverUrl, totalDuration: _effectiveDuration, chapters: _chapters,
       episodeId: _episodeId,
       episodeTitle: _recentEpisode?['title'] as String?,
-      libraryId: _resolveLibraryId(),
+      libraryId: isLocal ? null : _resolveLibraryId(),
       fromUi: true,
     );
     if (mounted) {
@@ -1350,6 +1353,10 @@ class _ExpandedCardState extends State<ExpandedCard> {
       await widget.player.stop();
     }
     if (mounted) {
+      if (LocalMediaService.isLocalId(_itemId)) {
+        await LocalMediaService().removeFromAbsorbing(_itemId);
+        return;
+      }
       final lib = context.read<LibraryProvider>();
       final key = _episodeId != null ? '$_itemId-$_episodeId' : _itemId;
       await lib.removeFromAbsorbing(key);
@@ -1377,13 +1384,14 @@ class _ExpandedCardState extends State<ExpandedCard> {
     isCastingThis: _isCastingThis,
     speedAdjustedTime: _speedAdjustedTime,
     savedSpeed: 1.0,
-    visibleCount: _buttonVisibleCount,
+    visibleCount: visibleCountFor(_itemId, _buttonOrder, _buttonVisibleCount),
     iconsOnly: _iconsOnly,
     moreInline: _moreInline,
-    buttonOrder: _buttonOrder,
+    buttonOrder: buttonOrderFor(_itemId, _buttonOrder),
     removeFromAbsorbing: _removeFromAbsorbing,
     onRemoveExtra: _dismissExpanded,
     onReorder: (newOrder, newCount) {
+      if (LocalMediaService.isLocalId(_itemId)) return;
       setState(() { _buttonOrder = newOrder; _buttonVisibleCount = newCount; });
       PlayerSettings.setCardButtonOrder(newOrder);
       PlayerSettings.setCardButtonVisibleCount(newCount);

@@ -194,7 +194,7 @@ class ReadAlongApiClient extends ChangeNotifier {
   Future<ReadAlongTranscribeResult?> transcribeBook(String itemId) async {
     try {
       final book = await _resolveChapters(itemId);
-      return _enqueue(itemId, [for (var i = 0; i < book.length; i++) i]);
+      return await _enqueue(itemId, [for (var i = 0; i < book.length; i++) i]);
     } catch (e) {
       debugPrint('[ReadAlong] transcribeBook failed: $e');
       return null;

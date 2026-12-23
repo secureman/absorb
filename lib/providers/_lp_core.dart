@@ -644,6 +644,11 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
 
   double getProgress(String? itemId) {
     if (itemId == null) return 0;
+    if (LocalMediaService.isLocalId(itemId)) {
+      return (LocalMediaService().progressFor(itemId)?['progress'] as num?)
+              ?.toDouble() ??
+          0;
+    }
     if (_resetItems.contains(itemId)) return 0;
     final local = _localProgressOverrides[itemId];
     if (local != null) return local;
@@ -681,6 +686,9 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
 
   Map<String, dynamic>? getProgressData(String? itemId) {
     if (itemId == null) return null;
+    if (LocalMediaService.isLocalId(itemId)) {
+      return LocalMediaService().progressFor(itemId);
+    }
     if (_resetItems.contains(itemId)) return null;
     final data = _progressMap[itemId];
     if (_locallyFinishedItems.contains(itemId)) {

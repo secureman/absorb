@@ -7,11 +7,17 @@ import '../services/audio_player_service.dart';
 import '../services/chromecast_service.dart';
 import '../services/local_media_service.dart';
 import '../widgets/overlay_toast.dart';
+import 'app_shell.dart';
 import 'local_player_screen.dart';
 
 /// Audiobooks stored on the phone. Works with or without a server login.
 class LocalMediaScreen extends StatefulWidget {
-  const LocalMediaScreen({super.key});
+  const LocalMediaScreen({super.key, this.inShell = false});
+
+  /// True when opened from inside the app (signed in): tapping a book then
+  /// plays it as a card on the Absorbing screen. Otherwise (login screen) it
+  /// opens the standalone player.
+  final bool inShell;
 
   @override
   State<LocalMediaScreen> createState() => _LocalMediaScreenState();
@@ -69,6 +75,13 @@ class _LocalMediaScreenState extends State<LocalMediaScreen> {
       }
     }
     if (!mounted) return;
+    if (widget.inShell) {
+      await _service.addToAbsorbing(book.id);
+      if (!mounted) return;
+      Navigator.of(context).popUntil((r) => r.isFirst);
+      AppShell.goToAbsorbingGlobal();
+      return;
+    }
     Navigator.push(context,
         MaterialPageRoute(builder: (_) => LocalPlayerScreen(book: book)));
   }

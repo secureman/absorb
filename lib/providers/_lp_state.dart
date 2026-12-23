@@ -361,6 +361,9 @@ mixin _StateMixin on ChangeNotifier {
 
   String? getCoverUrl(String? itemId, {int width = 400}) {
     if (itemId == null) return null;
+    if (LocalMediaService.isLocalId(itemId)) {
+      return LocalMediaService().bookFor(itemId)?.coverPath;
+    }
 
     final isCompositeKey = itemId.length > 36;
     final apiItemId = isCompositeKey ? itemId.substring(0, 36) : itemId;
