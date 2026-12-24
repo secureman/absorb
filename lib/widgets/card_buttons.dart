@@ -25,6 +25,9 @@ import 'book_detail_sheet.dart';
 import 'bookmark_detail_dialog.dart';
 import 'card_button_config.dart';
 import 'card_chapters_sheet.dart';
+import 'card_readalong_button.dart';
+import 'readalong_config_sheet.dart';
+import '../services/readalong_api_client.dart';
 import 'chromecast_button.dart';
 import 'episode_detail_sheet.dart';
 import 'episode_list_sheet.dart';
@@ -1475,16 +1478,24 @@ class _MoreMenuSheetState extends State<MoreMenuSheet> {
 
 /// Buttons that need an Audiobookshelf server; a book from the device has none.
 const _serverOnlyButtons = {
-  'bookmarks', 'details', 'cast', 'airplay', 'download', 'notes', 'ebook',
-  'findinebook',
+  'cast', 'airplay', 'download', 'notes', 'ebook', 'findinebook',
 };
 
 /// The button order to show for [itemId]: unchanged for server items, without
 /// the server-only buttons for a book from the device.
-List<String> buttonOrderFor(String itemId, List<String> order) =>
-    LocalMediaService.isLocalId(itemId)
-        ? [for (final id in order) if (!_serverOnlyButtons.contains(id)) id]
-        : order;
+List<String> buttonOrderFor(String itemId, List<String> order) {
+  if (!LocalMediaService.isLocalId(itemId)) return order;
+  final shown = [for (final id in order) if (!_serverOnlyButtons.contains(id)) id];
+  // A saved layout from before the transcription button existed would bury it
+  // in More; on the phone's own books it sits right after the timer.
+  final at = shown.indexOf('readalong');
+  final sleep = shown.indexOf('sleep');
+  if (at > sleep + 1 && sleep >= 0) {
+    shown.removeAt(at);
+    shown.insert(sleep + 1, 'readalong');
+  }
+  return shown;
+}
 
 /// Matching count of visible buttons for [buttonOrderFor].
 int visibleCountFor(String itemId, List<String> order, int count) {
@@ -1757,6 +1768,12 @@ class CardActionDelegate {
           accent: accent, isActive: true, alwaysEnabled: true, large: large, compact: compact, iconsOnly: iconsOnly,
           onTap: () => handleAirPlayTap(),
         );
+      case 'readalong':
+        return CardReadAlongButton(
+          itemId: itemId, chapterCount: chapters.length, accent: accent,
+          large: large, compact: compact, iconsOnly: iconsOnly,
+          onTap: openReadAlong,
+        );
       case 'history':
         return CardWideButton(
           icon: Icons.history_rounded, label: (compact || short) ? l.historyShort : l.playbackHistory,
@@ -1895,6 +1912,23 @@ class CardActionDelegate {
           icon: Icons.airplay_rounded, label: 'AirPlay', accent: accent,
           onTap: () { Navigator.pop(ctx); handleAirPlayTap(); },
         );
+      case 'readalong':
+        return ListenableBuilder(
+          listenable: ReadAlongApiClient(),
+          builder: (_, __) {
+            final st = ReadAlongBookState.of(itemId, chapters.length);
+            return MoreMenuItem(
+              icon: st.complete
+                  ? Icons.check_circle_rounded
+                  : Icons.record_voice_over_rounded,
+              label: st.working
+                  ? '${l.readAlongStartReadAlong} ${(st.fraction * 100).round()}%'
+                  : l.readAlongStartReadAlong,
+              accent: st.complete ? Colors.green : accent,
+              onTap: () { Navigator.pop(ctx); openReadAlong(); },
+            );
+          },
+        );
       case 'history':
         return MoreMenuItem(
           icon: Icons.history_rounded, label: l.playbackHistory, accent: accent,
@@ -2011,6 +2045,32 @@ class CardActionDelegate {
         onReorder: (order, newCount) => onReorder(order, newCount),
       ),
     );
+  }
+
+  /// Starts transcribing where the listener is (when nothing exists yet) and
+  /// opens the read-along reader.
+  Future<void> openReadAlong() async {
+    if (!isActive) {
+      showInactiveToast(context);
+      return;
+    }
+    final client = ReadAlongApiClient();
+    if (!player.hasVtt) {
+      if (!await client.hasApiKey()) {
+        if (context.mounted) await showReadAlongConfigSheet(context);
+        return;
+      }
+      final idx = player.currentChapterIndex ?? 0;
+      final here = client
+          .statusFor(itemId)
+          ?.where((s) => s.chapterIndex == idx)
+          .firstOrNull;
+      if (here == null || (!here.isActive && !here.isDone)) {
+        await client.transcribeChapter(itemId, idx);
+      }
+    }
+    player.loadVttForCurrentChapter();
+    player.setFullscreenReader(true);
   }
 
   void showNotes(BuildContext ctx, Color accent) {

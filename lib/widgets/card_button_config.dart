@@ -66,6 +66,7 @@ const _allCardButtons = [
   CardButtonDef('sleep', 'Timer', Icons.nightlight_round_outlined),
   CardButtonDef('bookmarks', 'Bookmarks', Icons.bookmark_outline_rounded),
   CardButtonDef('details', 'Book Details', Icons.info_outline_rounded),
+  CardButtonDef('readalong', 'Read along', Icons.record_voice_over_rounded),
   CardButtonDef('equalizer', 'Equalizer', Icons.equalizer_rounded),
   CardButtonDef('cast', 'Cast to Device', Icons.cast_rounded),
   CardButtonDef('airplay', 'AirPlay', Icons.airplay_rounded),
