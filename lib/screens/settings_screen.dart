@@ -1693,7 +1693,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         const SizedBox(width: 14),
                         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Row(children: [
-                            Flexible(child: Text(auth.username ?? l.userFallback, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                            Flexible(child: Text(auth.localMode ? l.localMediaTitle : (auth.username ?? l.userFallback), style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w700),
                               overflow: TextOverflow.ellipsis)),
                             if (auth.isAdmin) ...[
                               const SizedBox(width: 8),

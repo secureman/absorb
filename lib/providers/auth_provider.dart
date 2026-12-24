@@ -66,6 +66,30 @@ class AuthProvider extends ChangeNotifier {
 
   // Getters
   bool get isAuthenticated => _accessToken != null && _serverUrl != null;
+
+  // Local-only ("on this device") mode: the normal app shell with no server.
+  // Signing in to a server leaves it automatically.
+  bool _localMode = false;
+  bool get localMode => _localMode && !isAuthenticated;
+
+  Future<void> enterLocalMode() async {
+    _localMode = true;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('local_only_mode', true);
+    } catch (_) {}
+  }
+
+  Future<void> exitLocalMode() async {
+    if (!_localMode) return;
+    _localMode = false;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('local_only_mode');
+    } catch (_) {}
+  }
   bool get isLoading => _isLoading;
   bool get startOnAbsorbingAfterAccountChange =>
       _startOnAbsorbingAfterAccountChange;
@@ -432,6 +456,7 @@ class AuthProvider extends ChangeNotifier {
       debugPrint(
         '[Auth] SharedPreferences loaded (${sw.elapsedMilliseconds}ms)',
       );
+      _localMode = prefs.getBool('local_only_mode') ?? false;
       final savedUrl = prefs.getString('server_url');
       final savedToken = prefs.getString('token');
       final savedRefreshToken = prefs.getString('refresh_token');
@@ -1219,6 +1244,7 @@ class AuthProvider extends ChangeNotifier {
       await api.revokeServerSession(allDevices: allDevices);
     }
 
+    _localMode = false;
     _accessToken = null;
     _refreshToken = null;
     _isLegacyToken = false;
@@ -1252,6 +1278,7 @@ class AuthProvider extends ChangeNotifier {
           await prefs.remove('server_url');
         }
       }
+      await prefs.remove('local_only_mode');
       await prefs.remove('token');
       await prefs.remove('refresh_token');
       if (forgetAccount) await prefs.remove('username');

@@ -828,10 +828,9 @@ class _LoginScreenState extends State<LoginScreen>
                             ),
                           ],
                         ),
-                        if (LocalMediaService.isSupported)
+                        if (LocalMediaService.isSupported && !Navigator.of(context).canPop())
                           TextButton.icon(
-                            onPressed: () => Navigator.push(context,
-                                MaterialPageRoute(builder: (_) => const LocalMediaScreen())),
+                            onPressed: () => context.read<AuthProvider>().enterLocalMode(),
                             icon: const Icon(Icons.smartphone_rounded, size: 18),
                             label: Text(l.localMediaTitle),
                           ),

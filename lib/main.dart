@@ -868,7 +868,7 @@ class _AuthGateState extends State<AuthGate> {
       return const AuthLoadingScreen();
     }
 
-    if (auth.isAuthenticated) {
+    if (auth.isAuthenticated || auth.localMode) {
       return AppShell(
         key: ValueKey(UserAccountService().activeScopeKey),
         startOnAbsorbing: auth.startOnAbsorbingAfterAccountChange,

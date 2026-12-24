@@ -9,6 +9,7 @@ import '../widgets/absorbing_shared.dart';
 import '../providers/auth_provider.dart';
 import '../providers/library_provider.dart';
 import '../services/local_media_service.dart';
+import 'local_media_screen.dart';
 import '../services/audio_player_service.dart';
 import '../services/download_service.dart';
 import '../widgets/desktop_batch_actions.dart';
@@ -603,7 +604,8 @@ class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMi
                 if (!lib.isLoading &&
                     lib.errorMessage == null &&
                     lib.personalizedSections.isEmpty &&
-                    (lib.libraries.isNotEmpty || lib.isOffline))
+                    (lib.libraries.isNotEmpty || lib.isOffline) &&
+                    !auth.localMode)
                   SliverFillRemaining(
                     child: Center(
                       child: Column(
@@ -636,6 +638,39 @@ class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMi
                             ),
                           ],
                         ],
+                      ),
+                    ),
+                  ),
+
+                // ── Local-only mode with nothing added yet ──
+                if (auth.localMode && LocalMediaService().books.isEmpty)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(32),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.smartphone_rounded,
+                                size: 48, color: cs.onSurfaceVariant),
+                            const SizedBox(height: 12),
+                            Text(l.localMediaEmpty,
+                                textAlign: TextAlign.center,
+                                style: tt.bodyLarge?.copyWith(
+                                    color: cs.onSurfaceVariant)),
+                            const SizedBox(height: 16),
+                            FilledButton.icon(
+                              onPressed: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                      builder: (_) => const LocalMediaScreen(
+                                          inShell: true))),
+                              icon: const Icon(Icons.create_new_folder_rounded),
+                              label: Text(l.localMediaAddFolder),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
