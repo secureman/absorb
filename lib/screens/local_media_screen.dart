@@ -126,6 +126,20 @@ class _LocalMediaScreenState extends State<LocalMediaScreen> {
       appBar: AppBar(
         title: Text(l.localMediaTitle),
         actions: [
+          ListenableBuilder(
+            listenable: _service,
+            builder: (context, _) => IconButton(
+              tooltip: 'Fetch missing details online',
+              icon: _service.fetching
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.cloud_download_outlined),
+              onPressed:
+                  _service.fetching ? null : () => _service.fetchMissingMetadata(),
+            ),
+          ),
           IconButton(
             tooltip: l.localMediaRescan,
             icon: const Icon(Icons.refresh_rounded),

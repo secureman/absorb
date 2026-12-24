@@ -32,6 +32,7 @@ import '../services/download_service.dart';
 import '../services/ebook_cache.dart';
 import '../services/progress_sync_service.dart';
 import '../services/local_media_service.dart';
+import 'local_metadata_sheet.dart';
 import '../services/metadata_override_service.dart';
 import '../services/socket_service.dart';
 import '../services/scoped_prefs.dart';
@@ -1300,6 +1301,10 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         if (serverEbookFile != null && auth.ereaderDevices.isNotEmpty) {
           add(Icons.send_to_mobile_rounded, l.sendToEreader, () => _sendToEreader(context, auth));
         }
+        if (_isLocal) {
+          add(Icons.edit_rounded, l.edit,
+              () => showLocalMetadataSheet(context, widget.itemId));
+        }
         if (progress > 0 || isFinished) {
           add(Icons.restart_alt_rounded, l.resetProgress, () => _resetProgress(context, auth, duration));
         }
@@ -1927,7 +1932,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
           if (prefix.isNotEmpty) Text(prefix, style: baseStyle),
           for (int i = 0; i < visible.length; i++) ...[
             GestureDetector(
-              onTap: () => showNarratorBooksSheet(context, narratorName: visible[i]),
+              onTap: _isLocal ? null : () => showNarratorBooksSheet(context, narratorName: visible[i]),
               child: Text(visible[i], style: linkStyle),
             ),
             if (i < visible.length - 1 || (!showAll && remaining > 0))

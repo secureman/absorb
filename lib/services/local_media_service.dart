@@ -3,11 +3,14 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart' show PaintingBinding;
+import 'package:http/http.dart' as http;
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'local_media_grouping.dart';
+import 'local_metadata_service.dart';
 import 'progress_sync_service.dart';
 import 'mp4_chapters.dart';
 
@@ -30,6 +33,11 @@ class LocalBook {
     required this.chapters,
     required this.source,
     this.coverPath,
+    this.narrator = '',
+    this.series = '',
+    this.seriesSequence = '',
+    this.description = '',
+    this.metaSource = 'file',
   });
 
   final String id;
@@ -41,6 +49,40 @@ class LocalBook {
   /// The folder (tree URI) this came from, or null for hand-picked files.
   final String? source;
   final String? coverPath;
+  final String narrator;
+  final String series;
+  final String seriesSequence;
+  final String description;
+
+  /// Where the details came from: 'file' (tags / folder name), 'online'
+  /// (a lookup), or 'manual' (typed by the user). Anything but 'file' is
+  /// kept when a folder is rescanned.
+  final String metaSource;
+
+  LocalBook copyWith({
+    String? title,
+    String? author,
+    String? narrator,
+    String? series,
+    String? seriesSequence,
+    String? description,
+    String? coverPath,
+    String? metaSource,
+  }) =>
+      LocalBook(
+        id: id,
+        title: title ?? this.title,
+        author: author ?? this.author,
+        tracks: tracks,
+        chapters: chapters,
+        source: source,
+        coverPath: coverPath ?? this.coverPath,
+        narrator: narrator ?? this.narrator,
+        series: series ?? this.series,
+        seriesSequence: seriesSequence ?? this.seriesSequence,
+        description: description ?? this.description,
+        metaSource: metaSource ?? this.metaSource,
+      );
 
   double get duration => tracks.fold(0, (sum, t) => sum + t.duration);
 
@@ -52,6 +94,11 @@ class LocalBook {
         'chapters': chapters,
         'source': source,
         'coverPath': coverPath,
+        'narrator': narrator,
+        'series': series,
+        'seriesSequence': seriesSequence,
+        'description': description,
+        'metaSource': metaSource,
       };
 
   factory LocalBook.fromJson(Map<String, dynamic> j) => LocalBook(
@@ -67,6 +114,11 @@ class LocalBook {
         ],
         source: j['source'] as String?,
         coverPath: j['coverPath'] as String?,
+        narrator: (j['narrator'] as String?) ?? '',
+        series: (j['series'] as String?) ?? '',
+        seriesSequence: (j['seriesSequence'] as String?) ?? '',
+        description: (j['description'] as String?) ?? '',
+        metaSource: (j['metaSource'] as String?) ?? 'file',
       );
 }
 
@@ -156,7 +208,9 @@ class LocalMediaService extends ChangeNotifier {
   Future<int?> addFolder() async {
     final tree = await _channel.invokeMethod<String>('pickFolder');
     if (tree == null) return null;
-    return _import(tree);
+    final n = await _import(tree);
+    fetchMissingMetadata();
+    return n;
   }
 
   /// Same, for individually chosen files (needed for the Download folder, which
@@ -164,7 +218,9 @@ class LocalMediaService extends ChangeNotifier {
   Future<int?> addFiles() async {
     final files = await _channel.invokeListMethod<Map>('pickFiles');
     if (files == null || files.isEmpty) return null;
-    return _withBusy(() => _addScanned(files, null));
+    final n = await _withBusy(() => _addScanned(files, null));
+    fetchMissingMetadata();
+    return n;
   }
 
   /// Re-reads every added folder, picking up new and deleted files.
@@ -217,6 +273,11 @@ class LocalMediaService extends ChangeNotifier {
         if (f['cover'] != null)
           (f['folder'] as String?) ?? '': f['cover'] as String
     };
+    final composers = <String, String>{
+      for (final f in raw)
+        if ((f['composer'] as String?)?.isNotEmpty == true)
+          f['uri'] as String: f['composer'] as String
+    };
     final added = <LocalBook>[];
     for (final group in groupIntoBooks(files, byFolder: source != null)) {
       final first = group.files.first;
@@ -225,18 +286,27 @@ class LocalMediaService extends ChangeNotifier {
       for (final f in group.files) {
         embedded.add(await _chaptersOf(f));
       }
+      final previous = bookFor(id);
+      final kept =
+          previous != null && previous.metaSource != 'file' ? previous : null;
+      final cover = kept?.coverPath ??
+          await _saveCover(id, first.uri, folderCovers[first.folder]);
       added.add(LocalBook(
         id: id,
-        title: group.name,
-        author: first.artist ?? '',
+        title: kept?.title ?? group.name,
+        author: kept?.author ?? (first.artist ?? ''),
+        narrator: kept?.narrator ?? (composers[first.uri] ?? ''),
+        series: kept?.series ?? '',
+        seriesSequence: kept?.seriesSequence ?? '',
+        description: kept?.description ?? '',
+        metaSource: kept?.metaSource ?? 'file',
         tracks: [
           for (final f in group.files)
             LocalTrack(uri: f.uri, duration: f.duration)
         ],
         chapters: buildChapters(group.files, embedded),
         source: source,
-        coverPath:
-            await _saveCover(id, first.uri, folderCovers[first.folder]),
+        coverPath: cover,
       ));
     }
     // A rescan replaces what the folder held before.
@@ -284,6 +354,107 @@ class LocalMediaService extends ChangeNotifier {
     }
   }
 
+  // -- Metadata ------------------------------------------------------------
+
+  bool _fetching = false;
+  bool get fetching => _fetching;
+
+  /// Saves details typed by the user (or picked from a lookup). A cover URL,
+  /// when given, replaces the cover.
+  Future<void> updateMetadata(
+    String id, {
+    required String title,
+    required String author,
+    required String narrator,
+    required String series,
+    required String seriesSequence,
+    required String description,
+    String? coverUrl,
+    String source = 'manual',
+  }) async {
+    await load();
+    final old = bookFor(id);
+    if (old == null) return;
+    String? cover;
+    if (coverUrl != null && coverUrl.isNotEmpty) {
+      cover = await _downloadCover(id, coverUrl);
+    }
+    final updated = old.copyWith(
+      title: title.trim().isEmpty ? old.title : title.trim(),
+      author: author.trim(),
+      narrator: narrator.trim(),
+      series: series.trim(),
+      seriesSequence: series.trim().isEmpty ? '' : seriesSequence.trim(),
+      description: description.trim(),
+      coverPath: cover,
+      metaSource: source,
+    );
+    _books[_books.indexWhere((b) => b.id == id)] = updated;
+    await _save();
+  }
+
+  Future<String?> _downloadCover(String id, String url) async {
+    try {
+      final res =
+          await http.get(Uri.parse(url)).timeout(const Duration(seconds: 15));
+      if (res.statusCode != 200 || res.bodyBytes.isEmpty) return null;
+      final docs = await getApplicationDocumentsDirectory();
+      final file = File('${docs.path}/local_covers/$id.jpg');
+      await file.parent.create(recursive: true);
+      await file.writeAsBytes(res.bodyBytes);
+      PaintingBinding.instance.imageCache.clear();
+      return file.path;
+    } catch (e) {
+      debugPrint('[LocalMedia] cover download failed: $e');
+      return null;
+    }
+  }
+
+  /// Looks up books that only have what the files carry, and fills in what is
+  /// missing (narrator, series, description, a cover) when the top result is
+  /// clearly the same book. Never touches a book the user edited. Returns how
+  /// many books were filled in.
+  Future<int> fetchMissingMetadata() async {
+    if (_fetching) return 0;
+    await load();
+    _fetching = true;
+    notifyListeners();
+    var filled = 0;
+    try {
+      for (final book in List<LocalBook>.of(_books)) {
+        if (book.metaSource != 'file') continue;
+        if (book.description.isNotEmpty && book.narrator.isNotEmpty) continue;
+        final results =
+            await LocalMetadataService.search(book.title, author: book.author);
+        LocalMetaResult? hit;
+        for (final r in results) {
+          if (LocalMetadataService.titlesMatch(r.title, book.title)) {
+            hit = r;
+            break;
+          }
+        }
+        if (hit == null) continue;
+        final needsCover = book.coverPath == null;
+        await updateMetadata(
+          book.id,
+          title: book.title,
+          author: book.author.isEmpty ? hit.author : book.author,
+          narrator: book.narrator.isEmpty ? hit.narrator : book.narrator,
+          series: hit.series,
+          seriesSequence: hit.seriesSequence,
+          description: hit.description,
+          coverUrl: needsCover ? hit.coverUrl : null,
+          source: 'online',
+        );
+        filled++;
+      }
+    } finally {
+      _fetching = false;
+      notifyListeners();
+    }
+    return filled;
+  }
+
   // -- Absorbing screen ----------------------------------------------------
 
   /// The books on the Absorbing screen, as the item maps its cards expect.
@@ -322,7 +493,19 @@ class LocalMediaService extends ChangeNotifier {
         'media': {
           'duration': b.duration,
           'chapters': b.chapters,
-          'metadata': {'title': b.title, 'authorName': b.author},
+          'metadata': {
+            'title': b.title,
+            'authorName': b.author,
+            if (b.narrator.isNotEmpty) 'narratorName': b.narrator,
+            if (b.description.isNotEmpty) 'description': b.description,
+            if (b.series.isNotEmpty)
+              'series': [
+                {
+                  'name': b.series,
+                  if (b.seriesSequence.isNotEmpty) 'sequence': b.seriesSequence,
+                }
+              ],
+          },
         },
       };
 

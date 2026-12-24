@@ -192,6 +192,8 @@ class LocalMedia(private val activity: Activity) {
             info["album"] = read(MediaMetadataRetriever.METADATA_KEY_ALBUM)
             info["artist"] = read(MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST)
                 ?: read(MediaMetadataRetriever.METADATA_KEY_ARTIST)
+            info["composer"] = read(MediaMetadataRetriever.METADATA_KEY_COMPOSER)
+                ?: read(MediaMetadataRetriever.METADATA_KEY_WRITER)
             info["track"] = number(MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER)
             info["disc"] = number(MediaMetadataRetriever.METADATA_KEY_DISC_NUMBER)
         } catch (e: Exception) {

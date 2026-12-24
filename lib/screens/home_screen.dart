@@ -689,6 +689,19 @@ class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMi
                         'type': 'book',
                         'entities': <dynamic>[],
                       },
+                    // Everything added from the phone, as a shelf of its own.
+                    if (LocalMediaService.isSupported &&
+                        !lib.isPodcastLibrary &&
+                        LocalMediaService().books.isNotEmpty)
+                      <String, dynamic>{
+                        'id': 'local-books',
+                        'label': l.localMediaTitle,
+                        'type': 'book',
+                        'entities': <dynamic>[
+                          for (final b in LocalMediaService().books)
+                            LocalMediaService().itemFor(b)
+                        ],
+                      },
                     ...(_cachedSections ?? const <Map<String, dynamic>>[]),
                   ].expand((section) {
                     final id = section['id'] as String? ?? '';
@@ -846,7 +859,11 @@ class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMi
                           selectionMode: selectionAvailable && _selectionMode,
                           selectedItemIds: _selectedItemIds,
                           onSelectionToggle: selectionAvailable
-                              ? _toggleSelection
+                              ? (item) {
+                                  if (item['_local'] != true) {
+                                    _toggleSelection(item);
+                                  }
+                                }
                               : null,
                         ),
                       ),
