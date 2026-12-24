@@ -31,6 +31,7 @@ import '../services/bookmark_service.dart';
 import '../services/download_service.dart';
 import '../services/ebook_cache.dart';
 import '../services/progress_sync_service.dart';
+import '../services/local_media_service.dart';
 import '../services/metadata_override_service.dart';
 import '../services/socket_service.dart';
 import '../services/scoped_prefs.dart';
@@ -214,6 +215,8 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
   ColorScheme? _rawCoverScheme;
   String? _coverSchemeUrl; // URL the current scheme was derived from
 
+  bool get _isLocal => LocalMediaService.isLocalId(widget.itemId);
+
   double get _displaySpeed {
     if (!_speedAdjustedTime) return 1.0;
     final player = AudioPlayerService();
@@ -242,6 +245,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     }
     _loadItem();
     _loadBookmarks();
+    if (_isLocal) LocalMediaService().addListener(_onLocalChanged);
     SocketService().addItemUpdatedListener(_onSocketItemUpdated);
     PlayerSettings.getRectangleCovers().then((v) { if (mounted) setState(() => _squareCovers = !v); });
     PlayerSettings.getShowGoodreadsButton().then((v) { if (mounted) setState(() => _showGoodreads = v); });
@@ -260,8 +264,13 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     });
   }
 
+  void _onLocalChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    if (_isLocal) LocalMediaService().removeListener(_onLocalChanged);
     SocketService().removeItemUpdatedListener(_onSocketItemUpdated);
     _liveRefreshDebounce?.cancel();
     _preview?.removeListener(_onPreviewChanged);
@@ -342,6 +351,24 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     final auth = context.read<AuthProvider>();
     final lib = context.read<LibraryProvider>();
     final api = auth.apiService;
+
+    // A book from the phone: nothing to fetch, it is described locally.
+    if (_isLocal) {
+      await LocalMediaService().load();
+      final book = LocalMediaService().bookFor(widget.itemId);
+      if (!mounted) return;
+      if (book != null) {
+        setState(() {
+          _item = LocalMediaService().itemFor(book);
+          _isLoading = false;
+        });
+        _deriveCoverScheme();
+        _maybeStartReadAlongMonitoring();
+      } else {
+        setState(() => _isLoading = false);
+      }
+      return;
+    }
 
     // Try server first
     if (api != null && !lib.isOffline) {
@@ -617,7 +644,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     // grace means an accidental tap-and-close doesn't hide it forever. Check
     // the override-aware progress fraction too - the server currentTime can
     // lag local playback.
-    final showPreview = !isEbookOnly && !isFinished && currentTime < 60 &&
+    final showPreview = !_isLocal && !isEbookOnly && !isFinished && currentTime < 60 &&
         progress * duration < 60 && duration > 0;
     // Deduped on the value so this fires once per change, not once per rebuild.
     // "I don't have a preview button" needs the inputs, not just the outcome.
@@ -644,8 +671,11 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
               boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 16, offset: const Offset(0, 4))],
             ),
             clipBehavior: Clip.antiAlias,
-            child: _squareCovers
-                ? (_coverUrl!.startsWith('/')
+            child: (_squareCovers || _coverUrl!.startsWith('/'))
+                ? (_coverUrl!.startsWith('/') && !_squareCovers
+                    ? Image.file(File(_coverUrl!), fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => const SizedBox())
+                    : _coverUrl!.startsWith('/')
                     ? BlurPaddedCover(
                         blurChild: Image.file(File(_coverUrl!), fit: BoxFit.cover,
                             errorBuilder: (_, __, ___) => const SizedBox.shrink()),
@@ -815,7 +845,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
       // Primary action row: Download | Fully Absorb | Read (when ebook)
       const SizedBox(height: 12),
       Row(children: [
-        if (!isEbookOnly) ...[
+        if (!isEbookOnly && !_isLocal) ...[
           Expanded(child: DownloadWideButton(itemId: widget.itemId, coverUrl: _coverUrl, title: title, author: authorName, accent: accent)),
           const SizedBox(width: 8),
         ],
@@ -1070,7 +1100,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
                 ])),
               ]));
           })]],
-      if (!lib.isOffline) ...[const SizedBox(height: 20),
+      if (!lib.isOffline && !_isLocal) ...[const SizedBox(height: 20),
         OutlinedButton.icon(
           onPressed: () => showBookStatsSheet(context, itemId: widget.itemId, title: title),
           icon: const Icon(Icons.insights_rounded, size: 18),
@@ -1151,8 +1181,10 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         if (!isEbookOnly)
           Row(children: [
             Expanded(child: _quickAbsorbButton(context, cs, tt, auth, accent, onAccent, title, authorName, duration, chapters, isFinished)),
-            const SizedBox(width: 10),
-            Expanded(child: DownloadWideButton(itemId: widget.itemId, coverUrl: _coverUrl, title: title, author: authorName, accent: accent)),
+            if (!_isLocal) ...[
+              const SizedBox(width: 10),
+              Expanded(child: DownloadWideButton(itemId: widget.itemId, coverUrl: _coverUrl, title: title, author: authorName, accent: accent)),
+            ],
           ])
         else
           SizedBox(height: 44, child: Center(child: Text(l.ebookOnlyNoAudio,
@@ -1182,7 +1214,9 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
       bool isFinished, double duration, Map<String, dynamic>? ebookFile, bool isEbookOnly,
     bool inContinueListening, String? continueSeriesId,
       {required VoidCallback dismiss, bool includeOpenDetails = false}) {
-    final onAbsorbing = lib.isOnAbsorbingList(widget.itemId);
+    final onAbsorbing = _isLocal
+        ? LocalMediaService().isInAbsorbing(widget.itemId)
+        : lib.isOnAbsorbingList(widget.itemId);
     return Column(mainAxisSize: MainAxisSize.min, children: [
       LayoutBuilder(builder: (ctx, constraints) {
         const gap = 10.0;
@@ -1201,6 +1235,25 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         }
         add(onAbsorbing ? Icons.remove_circle_outline_rounded : Icons.add_circle_outline_rounded,
           onAbsorbing ? Wording.of(context).removeFromAbsorbing : Wording.of(context).addToAbsorbing, () async {
+            if (_isLocal) {
+              if (onAbsorbing) {
+                await LocalMediaService().removeFromAbsorbing(widget.itemId);
+              } else {
+                await LocalMediaService().addToAbsorbing(widget.itemId);
+              }
+              HapticFeedback.mediumImpact();
+              if (context.mounted) {
+                showOverlayToast(
+                    context,
+                    onAbsorbing
+                        ? Wording.of(context).removedFromAbsorbing
+                        : Wording.of(context).addedToAbsorbing,
+                    icon: onAbsorbing
+                        ? Icons.remove_circle_outline_rounded
+                        : Icons.add_circle_outline_rounded);
+              }
+              return;
+            }
             if (onAbsorbing) {
               await lib.removeFromAbsorbing(widget.itemId);
               HapticFeedback.mediumImpact();
@@ -1216,10 +1269,10 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
               if (context.mounted) showOverlayToast(context, Wording.of(context).addedToAbsorbing, icon: Icons.add_circle_outline_rounded);
             }
           });
-        if (!lib.isOffline) {
+        if (!lib.isOffline && !_isLocal) {
           add(Icons.playlist_add_rounded, l.addToPlaylist, () => PlaylistPickerSheet.show(context, widget.itemId));
         }
-        if (!includeOpenDetails && !lib.isOffline) {
+        if (!includeOpenDetails && !lib.isOffline && !_isLocal) {
           add(
             Icons.history_rounded,
             l.historyServerTab,
@@ -1231,7 +1284,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
             ),
           );
         }
-        if (!lib.isOffline && !lib.isPodcastLibrary && auth.isAdmin) {
+        if (!_isLocal && !lib.isOffline && !lib.isPodcastLibrary && auth.isAdmin) {
           add(Icons.collections_bookmark_rounded, l.addToCollection, () => CollectionPickerSheet.show(context, widget.itemId));
         }
         if (ebookFile != null && canReadEbook(ebookFile)) {
@@ -1250,13 +1303,13 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         if (progress > 0 || isFinished) {
           add(Icons.restart_alt_rounded, l.resetProgress, () => _resetProgress(context, auth, duration));
         }
-        if (inContinueListening && !lib.isOffline) {
+        if (!_isLocal && inContinueListening && !lib.isOffline) {
           add(Icons.playlist_remove_rounded, l.removeFromContinueListening, () => _removeFromContinueListening(context, auth, lib));
         }
-        if (continueSeriesId != null && !lib.isOffline) {
+        if (!_isLocal && continueSeriesId != null && !lib.isOffline) {
           add(Icons.bookmark_remove_rounded, l.removeSeriesFromContinueSeries, () => _removeSeriesFromContinueSeries(context, auth, lib, continueSeriesId));
         }
-        if (auth.apiService != null && !lib.isOffline) {
+        if (!_isLocal && auth.apiService != null && !lib.isOffline) {
           add(Icons.manage_search_rounded, _hasLocalOverride ? l.reLookupLocalMetadata : l.lookupLocalMetadata,
             () => _openMetadataLookup(context, auth, title, authorName));
         }
@@ -1266,10 +1319,10 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         if (_showGoodreads) {
           add(Icons.local_library_rounded, l.searchOnGoodreads, () => _openGoodreads(title, authorName));
         }
-        if (auth.canUpdateMetadata && !lib.isOffline) {
+        if (!_isLocal && auth.canUpdateMetadata && !lib.isOffline) {
           add(Icons.edit_rounded, l.edit, () => _openEditPage(auth, title, isEbookOnly));
         }
-        if (auth.canDelete && !lib.isOffline) {
+        if (!_isLocal && auth.canDelete && !lib.isOffline) {
           add(Icons.delete_outline_rounded, l.deleteFromServerAction,
             () => _deleteFromServer(context, auth, lib, title), tint: cs.error);
         }
@@ -2259,6 +2312,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
   }
 
   Future<void> _activateQueueSource() async {
+    if (_isLocal) return;
     final playlistId = widget.sourcePlaylistId;
     final collectionId = widget.sourceCollectionId;
     if (playlistId != null && playlistId.isNotEmpty) {
@@ -2272,6 +2326,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
   }
 
   Future<void> _restoreActivatedQueueSource(QueueModeSnapshot backup) async {
+    if (_isLocal) return;
     final playlistId = widget.sourcePlaylistId;
     final collectionId = widget.sourceCollectionId;
     if (playlistId != null && playlistId.isNotEmpty) {
@@ -2301,8 +2356,9 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
       });
       return;
     }
-    final api = auth.apiService;
-    if (api == null) return;
+    final api = _isLocal ? null : auth.apiService;
+    if (api == null && !_isLocal) return;
+    if (_isLocal) await LocalMediaService().addToAbsorbing(widget.itemId);
     final queueModeBackup = await PlayerSettings.queueModeSnapshot();
     await _activateQueueSource();
 
@@ -2312,19 +2368,28 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     rootNav.popUntil((route) => route.isFirst);
     AppShell.goToAbsorbingGlobal();
 
-    final error = await player.playItem(api: api, itemId: widget.itemId, title: title, author: author, coverUrl: coverUrl, totalDuration: duration, chapters: chapters, libraryId: _item?['libraryId'] as String?, fromUi: true);
+    final error = await player.playItem(api: api, itemId: widget.itemId, title: title, author: author, coverUrl: coverUrl, totalDuration: duration, chapters: chapters, libraryId: _isLocal ? null : _item?['libraryId'] as String?, fromUi: true);
     if (error != null) {
       unawaited(_restoreActivatedQueueSource(queueModeBackup));
       final ctx = rootNavigatorKey.currentContext;
       if (ctx != null) showErrorToast(ctx, error);
     } else {
-      unawaited(lib.syncQueueAutoDownloads());
+      if (!_isLocal) unawaited(lib.syncQueueAutoDownloads());
     }
-    lib.refreshLocalProgress();
-    lib.refresh();
+    if (!_isLocal) {
+      lib.refreshLocalProgress();
+      lib.refresh();
+    }
   }
 
   Future<void> _markFinished(BuildContext context, AuthProvider auth, double duration) async {
+    if (_isLocal) {
+      await LocalMediaService().setPosition(widget.itemId, duration);
+      if (AudioPlayerService().currentItemId == widget.itemId) {
+        await AudioPlayerService().seekTo(Duration(milliseconds: (duration * 1000).round()));
+      }
+      return;
+    }
     final l = AppLocalizations.of(context)!;
     final w = Wording.of(context);
     final confirmed = await showDialog<bool>(
@@ -2369,6 +2434,13 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
   }
 
   Future<void> _markNotFinished(BuildContext context, AuthProvider auth, double currentTime, double duration) async {
+    if (_isLocal) {
+      await LocalMediaService().setPosition(widget.itemId, 0);
+      if (AudioPlayerService().currentItemId == widget.itemId) {
+        await AudioPlayerService().seekTo(Duration(milliseconds: (0 * 1000).round()));
+      }
+      return;
+    }
     final l = AppLocalizations.of(context)!;
     final confirmed = await showDialog<bool>(
       context: context,
@@ -2403,6 +2475,13 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
   }
 
   Future<void> _resetProgress(BuildContext context, AuthProvider auth, double duration) async {
+    if (_isLocal) {
+      await LocalMediaService().setPosition(widget.itemId, 0);
+      if (AudioPlayerService().currentItemId == widget.itemId) {
+        await AudioPlayerService().seekTo(Duration(milliseconds: (0 * 1000).round()));
+      }
+      return;
+    }
     final l = AppLocalizations.of(context)!;
     final confirmed = await showDialog<bool>(
       context: context,

@@ -8,6 +8,7 @@ import '../utils/cover_accent.dart';
 import '../widgets/absorbing_shared.dart';
 import '../providers/auth_provider.dart';
 import '../providers/library_provider.dart';
+import '../services/local_media_service.dart';
 import '../services/audio_player_service.dart';
 import '../services/download_service.dart';
 import '../widgets/desktop_batch_actions.dart';
@@ -99,6 +100,7 @@ class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMi
   List<Map<String, dynamic>> _selectableHomeItems() {
     final byId = <String, Map<String, dynamic>>{};
     for (final item in _cachedClItems ?? const <dynamic>[]) {
+      if (item is Map && item['_local'] == true) continue;
       final selectable = _selectableHomeItem(item, sectionType: 'book');
       final id = selectable?['id'] as String?;
       if (id != null) byId[id] = selectable!;
@@ -187,6 +189,9 @@ class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMi
     super.initState();
     _revealDriver.attach(_scrollController);
     _player.addListener(_onPlayerChanged);
+    LocalMediaService()
+      ..addListener(_onLocalMediaChanged)
+      ..load();
     PlayerSettings.settingsChanged.addListener(_loadSettings);
     _loadSettings();
     Future.microtask(() {
@@ -292,8 +297,13 @@ class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMi
     _cachedSections = lib.getOrderedHomeSections();
   }
 
+  void _onLocalMediaChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    LocalMediaService().removeListener(_onLocalMediaChanged);
     _revealDriver.dispose();
     _scrollController.dispose();
     _player.removeListener(_onPlayerChanged);
@@ -632,7 +642,20 @@ class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMi
 
                 // ── All sections (including Continue Listening) ──
                 if (!lib.isLoading)
-                  ...(_cachedSections ?? []).expand((section) {
+                  ...[
+                    // A server with nothing in progress sends no Continue Listening
+                    // section; books from the phone still need their row.
+                    if (LocalMediaService.isSupported &&
+                        !lib.isPodcastLibrary &&
+                        !(_cachedSections ?? const []).any(
+                            (s) => s['id'] == 'continue-listening'))
+                      <String, dynamic>{
+                        'id': 'continue-listening',
+                        'type': 'book',
+                        'entities': <dynamic>[],
+                      },
+                    ...(_cachedSections ?? const <Map<String, dynamic>>[]),
+                  ].expand((section) {
                     final id = section['id'] as String? ?? '';
                     final isPlaylist = id.startsWith('playlist:');
                     final isCollection = id.startsWith('collection:');
@@ -642,7 +665,16 @@ class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMi
 
                     // Continue Listening gets its own compact card layout
                     if (id == 'continue-listening') {
-                      final clItems = _cachedClItems ?? [];
+                      // Books from the phone that have been started join the row.
+                      final localCl = LocalMediaService.isSupported && !lib.isPodcastLibrary
+                          ? [
+                              for (final it in LocalMediaService().absorbingItems())
+                                if (lib.getProgress(it['id'] as String?) > 0 &&
+                                    lib.getProgressData(it['id'] as String?)?['isFinished'] != true)
+                                  it
+                            ]
+                          : const <Map<String, dynamic>>[];
+                      final clItems = [...localCl, ...(_cachedClItems ?? [])];
                       if (clItems.isEmpty) return <Widget>[];
                       return <Widget>[
                         SliverToBoxAdapter(
@@ -707,6 +739,7 @@ class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMi
                                         .contains(item['id'] as String?),
                                     onSelectionToggle: selectionAvailable &&
                                             item['recentEpisode'] == null &&
+                                            item['_local'] != true &&
                                             item['id'] is String
                                         ? () => _toggleSelection(item)
                                         : null,
@@ -1220,6 +1253,28 @@ class _ContinueListeningCardState extends State<_ContinueListeningCard> {
 
   Future<void> _startBook(BuildContext context, String itemId) async {
     setState(() => _isLoading = true);
+    if (LocalMediaService.isLocalId(itemId)) {
+      final book = LocalMediaService().bookFor(itemId);
+      String? error;
+      if (book != null) {
+        await LocalMediaService().addToAbsorbing(itemId);
+        error = await widget.player.playItem(
+          api: null,
+          itemId: itemId,
+          title: book.title,
+          author: book.author,
+          coverUrl: book.coverPath,
+          totalDuration: book.duration,
+          chapters: book.chapters,
+          fromUi: true,
+        );
+      }
+      if (mounted) {
+        if (error != null) showErrorToast(context, error);
+        setState(() => _isLoading = false);
+      }
+      return;
+    }
     final auth = context.read<AuthProvider>();
     final api = auth.apiService;
     if (api == null) {

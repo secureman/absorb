@@ -7,6 +7,7 @@ import '../services/audio_player_service.dart';
 import '../services/chromecast_service.dart';
 import '../services/local_media_service.dart';
 import '../widgets/overlay_toast.dart';
+import '../widgets/book_detail_sheet.dart' show showBookDetailSheet;
 import 'app_shell.dart';
 import 'local_player_screen.dart';
 
@@ -51,6 +52,11 @@ class _LocalMediaScreenState extends State<LocalMediaScreen> {
 
   Future<void> _open(LocalBook book) async {
     final l = AppLocalizations.of(context)!;
+    if (widget.inShell) {
+      // Same book sheet a server book opens.
+      showBookDetailSheet(context, book.id);
+      return;
+    }
     if (ChromecastService().isCasting) {
       showOverlayToast(context, l.localMediaCasting,
           icon: Icons.cast_rounded);

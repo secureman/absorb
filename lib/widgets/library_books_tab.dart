@@ -262,7 +262,9 @@ class LibraryBooksTab extends StatelessWidget {
                     showSubtitle: showSubtitles,
                     selectionMode: selectionMode,
                     selected: itemId != null && selectedItemIds.contains(itemId),
-                    onSelectionToggle: itemId == null || onSelectionToggle == null
+                    onSelectionToggle: itemId == null ||
+                            onSelectionToggle == null ||
+                            item['_local'] == true
                         ? null
                         : () => onSelectionToggle!(item, index),
                   );

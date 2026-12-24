@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/library_provider.dart';
+import '../services/local_media_service.dart';
 import '../services/api_service.dart';
 import '../services/book_search_index.dart';
 import '../services/socket_service.dart';
@@ -489,10 +490,17 @@ class LibraryScreenState extends State<LibraryScreen>
 
   String? _lastLibraryId;
 
+  void _onLocalMediaChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
     _wasOffline = context.read<LibraryProvider>().isOffline;
+    LocalMediaService()
+      ..addListener(_onLocalMediaChanged)
+      ..load();
     // Reveal driver is fed by NotificationListener at the screen level —
     // works across multiple per-tab scroll controllers in the IndexedStack
     // without needing to re-attach on every tab switch.
@@ -1030,6 +1038,7 @@ class LibraryScreenState extends State<LibraryScreen>
 
   @override
   void dispose() {
+    LocalMediaService().removeListener(_onLocalMediaChanged);
     SocketService().removeAuthorsChangedListener(_onAuthorsChanged);
     _authorsRefreshDebounce?.cancel();
     _debounce?.cancel();
@@ -3571,7 +3580,9 @@ class LibraryScreenState extends State<LibraryScreen>
     return _visibleLibraryItems(lib)
         .where(
           (item) =>
-              !item.containsKey('collapsedSeries') && item['id'] is String,
+              !item.containsKey('collapsedSeries') &&
+              item['id'] is String &&
+              item['_local'] != true,
         )
         .toList();
   }
@@ -3762,6 +3773,20 @@ class LibraryScreenState extends State<LibraryScreen>
   }
 
   List<Map<String, dynamic>> _visibleLibraryItems(LibraryProvider lib) {
+    // Books on the phone sit in the grid like any other, first, when nothing
+    // narrows the list (they have no server-side filters or search index).
+    if (LocalMediaService.isSupported &&
+        !lib.isPodcastLibrary &&
+        _filter == LibraryFilter.none &&
+        !_isInSearchMode) {
+      final local = LocalMediaService().books;
+      if (local.isNotEmpty) {
+        return [
+          for (final b in local) LocalMediaService().itemFor(b),
+          ..._items,
+        ];
+      }
+    }
     if (_filter != LibraryFilter.subscribed) return _items;
     return _items.where((item) {
       final id = item['id'] as String?;

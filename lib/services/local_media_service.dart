@@ -318,6 +318,7 @@ class LocalMediaService extends ChangeNotifier {
         'id': b.id,
         '_absorbingKey': b.id,
         '_local': true,
+        '_localCoverUrl': b.coverPath,
         'media': {
           'duration': b.duration,
           'chapters': b.chapters,
@@ -327,6 +328,27 @@ class LocalMediaService extends ChangeNotifier {
 
   /// `{progress, currentTime, duration, isFinished}` in the server's shape.
   Map<String, dynamic>? progressFor(String id) => _progress[id];
+
+  /// Sets a book's position from outside the player (mark finished, reset).
+  Future<void> setPosition(String id, double seconds) async {
+    final book = bookFor(id);
+    if (book == null) return;
+    final t = seconds.clamp(0.0, book.duration);
+    await ProgressSyncService().saveLocal(
+      itemId: id,
+      currentTime: t,
+      duration: book.duration,
+      speed: 1.0,
+      isFinished: book.duration > 0 && t >= book.duration - 5,
+    );
+    _progress[id] = {
+      'progress': book.duration > 0 ? t / book.duration : 0.0,
+      'currentTime': t,
+      'duration': book.duration,
+      'isFinished': book.duration > 0 && t >= book.duration - 5,
+    };
+    notifyListeners();
+  }
 
   /// Called as the player saves its position for a device book.
   void noteProgress(String id, double currentTime, double duration) {
