@@ -1534,6 +1534,10 @@ class CardActionDelegate {
   final VoidCallback? onEbookTap;
   final VoidCallback? onFindInEbookTap;
 
+  /// Brings up the full player, the only place the read-along reader is drawn.
+  /// Null when this delegate already belongs to it.
+  final VoidCallback? showReader;
+
   CardActionDelegate({
     required this.context,
     required this.player,
@@ -1563,6 +1567,7 @@ class CardActionDelegate {
     this.isEbookPdf = false,
     this.onEbookTap,
     this.onFindInEbookTap,
+    this.showReader,
   });
 
   Map<String, dynamic> get _media => item['media'] as Map<String, dynamic>? ?? {};
@@ -2069,8 +2074,10 @@ class CardActionDelegate {
         await client.transcribeChapter(itemId, idx);
       }
     }
+    if (!context.mounted) return;
     player.loadVttForCurrentChapter();
     player.setFullscreenReader(true);
+    showReader?.call();
   }
 
   void showNotes(BuildContext ctx, Color accent) {

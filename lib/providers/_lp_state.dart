@@ -136,7 +136,10 @@ mixin _StateMixin on ChangeNotifier {
   bool get isLoadingCollections => _isLoadingCollections;
   List<String> get sectionOrder => _sectionOrder;
   Set<String> get hiddenSectionIds => _hiddenSectionIds;
-  bool get isOffline => _manualOffline || _networkOffline;
+  // Without a server (books on the phone only) there is nothing to be offline
+  // from, and no ping could ever bring the app back.
+  bool get isOffline =>
+      (_auth?.isAuthenticated ?? false) && (_manualOffline || _networkOffline);
   bool get isManualOffline => _manualOffline;
   bool get isReconnecting => _isReconnecting;
   Set<String> get manualAbsorbAdds => _manualAbsorbAdds;

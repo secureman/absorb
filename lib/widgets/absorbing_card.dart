@@ -1309,6 +1309,7 @@ class AbsorbingCardState extends State<AbsorbingCard> with AutomaticKeepAliveCli
   // ── Dynamic button builders (delegated) ─────────────────────
 
   CardActionDelegate _makeActions() => CardActionDelegate(
+    showReader: () => expandCard(context),
     context: context,
     player: widget.player,
     item: widget.item,

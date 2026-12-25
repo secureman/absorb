@@ -19,6 +19,8 @@ class OfflineStatusIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final lib = context.watch<LibraryProvider>();
     final auth = context.watch<AuthProvider>();
+    // No server, no connection state to show or toggle.
+    if (auth.localMode) return const SizedBox.shrink();
     final l = AppLocalizations.of(context)!;
     final offline = lib.isOffline;
     final reconnecting = lib.isReconnecting;
