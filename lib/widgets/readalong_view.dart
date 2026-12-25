@@ -598,26 +598,48 @@ class _CueParagraph extends StatelessWidget {
       color: readerTheme.text.withValues(alpha: readerTheme.dimOpacity),
     );
     final activeTextStyle = baseStyle.copyWith(
+      fontWeight: FontWeight.w700,
       color: highlightText,
-      backgroundColor: highlightBg,
     );
 
-    // Only the spoken word is highlighted. Everything stays a TextSpan with
-    // one font weight, so moving the highlight never reflows the line.
+    // Build inline spans. A WidgetSpan for the active word so it gets
+    // the pill background, TextSpan for everything else.
     final spans = <InlineSpan>[];
     for (var wi = 0; wi < cue.words.length; wi++) {
       final word = cue.words[wi];
       final isActive = isCurrent && wi == activeWordIndex;
       final isPastWord = isPastCue ||
           (isCurrent && activeWordIndex != null && wi < activeWordIndex!);
-      spans.add(
-        TextSpan(
-          text: word.text,
-          style: isActive ? activeTextStyle : (isPastWord ? dimStyle : baseStyle),
-          recognizer: TapGestureRecognizer()
-            ..onTap = () => onWordTap(word.start),
-        ),
-      );
+
+      if (isActive) {
+        spans.add(
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => onWordTap(word.start),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                decoration: BoxDecoration(
+                  color: highlightBg,
+                  borderRadius: BorderRadius.circular(5),
+                ),
+                child: Text(word.text, style: activeTextStyle),
+              ),
+            ),
+          ),
+        );
+      } else {
+        spans.add(
+          TextSpan(
+            text: word.text,
+            style: isPastWord ? dimStyle : baseStyle,
+            recognizer: TapGestureRecognizer()
+              ..onTap = () => onWordTap(word.start),
+          ),
+        );
+      }
 
       // Inter-word space, except after the last word.
       if (wi < cue.words.length - 1) {
@@ -634,7 +656,25 @@ class _CueParagraph extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 18),
-      child: paragraph,
+      child: isCurrent
+          ? AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    highlightBg.withValues(alpha: 0.20),
+                    highlightBg.withValues(alpha: 0.06),
+                  ],
+                ),
+              ),
+              child: paragraph,
+            )
+          : paragraph,
     );
   }
 }
