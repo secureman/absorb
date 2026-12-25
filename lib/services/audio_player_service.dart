@@ -21,6 +21,7 @@ import 'android_auto_service.dart';
 import 'chromecast_service.dart';
 import 'chapter_lookup.dart';
 import 'local_media_service.dart';
+import 'local_stats_service.dart';
 import 'readalong_api_client.dart';
 import '../models/vtt_cue.dart';
 import '../utils/vtt_parser.dart';
@@ -1762,6 +1763,10 @@ class AudioPlayerService extends ChangeNotifier {
     if (targetMs < 0) return;
     await seekTo(Duration(milliseconds: targetMs));
   }
+
+  /// Called once per frame by the open reader: position stream events are far
+  /// too coarse to follow single words.
+  void syncReadAlong() => _syncVttWord();
 
   /// Recompute the highlighted cue/word from the live playhead. Called on
   /// every position tick; only notifies when the highlight actually moves.
@@ -6558,8 +6563,6 @@ class AudioPlayerService extends ChangeNotifier {
   /// while paused; [play] restarts the clock).
   Future<void> _accrueListening(Duration absolutePos) async {
     if (_currentItemId == null) return;
-    // Listening stats live on the server; device books are not reported.
-    if (LocalMediaService.isLocalId(_currentItemId)) return;
     final now = DateTime.now();
     final delta = now.difference(_lastAccrual).inSeconds;
     if (delta <= 0) return;
@@ -6582,6 +6585,11 @@ class AudioPlayerService extends ChangeNotifier {
     }
     final secs = delta > 300 ? 300 : delta;
     _lastAccrual = now;
+    // Device books are never reported to a server; their time is kept here.
+    if (LocalMediaService.isLocalId(_currentItemId)) {
+      await LocalStatsService().add(_currentItemId!, secs);
+      return;
+    }
     final key = _currentEpisodeId != null
         ? '$_currentItemId-$_currentEpisodeId'
         : _currentItemId!;

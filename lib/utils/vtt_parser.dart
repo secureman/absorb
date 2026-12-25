@@ -61,11 +61,51 @@ class VttParser {
         }
       }
 
+      _spreadBunched(words, end);
+
       if (words.isNotEmpty) {
         cues.add(VttCue(start: start, end: end, words: words));
       }
     }
     return cues;
+  }
+
+  /// Whisper sometimes stamps several words with the same moment, which would
+  /// highlight them as one jump. Share the time up to the next distinct word
+  /// between them, by length.
+  static void _spreadBunched(List<VttWord> words, Duration cueEnd) {
+    const minGapMs = 60;
+    var i = 0;
+    while (i < words.length) {
+      final from = words[i].start.inMilliseconds;
+      var j = i + 1;
+      while (j < words.length &&
+          words[j].start.inMilliseconds - from < minGapMs * (j - i)) {
+        j++;
+      }
+      if (j - i > 1) {
+        final until = j < words.length
+            ? words[j].start.inMilliseconds
+            : cueEnd.inMilliseconds;
+        if (until > from) {
+          var total = 0;
+          for (var k = i; k < j; k++) {
+            total += words[k].text.length + 1;
+          }
+          var before = 0;
+          for (var k = i; k < j; k++) {
+            final length = words[k].text.length + 1;
+            words[k] = VttWord(
+              text: words[k].text,
+              start: Duration(
+                  milliseconds: from + ((until - from) * before / total).round()),
+            );
+            before += length;
+          }
+        }
+      }
+      i = j;
+    }
   }
 
   /// Flattens cues into an ordered list of word references for binary search.

@@ -1,3 +1,4 @@
+import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -32,7 +33,9 @@ class ReadAlongView extends StatefulWidget {
   State<ReadAlongView> createState() => _ReadAlongViewState();
 }
 
-class _ReadAlongViewState extends State<ReadAlongView> {
+class _ReadAlongViewState extends State<ReadAlongView> with SingleTickerProviderStateMixin {
+  late final Ticker _wordTicker;
+
   // scrollable_positioned_list instead of a plain ScrollController +
   // GlobalKey/ensureVisible: the old approach could only scroll to a cue
   // whose widget was still mounted (i.e. within the viewport + cache
@@ -71,6 +74,10 @@ class _ReadAlongViewState extends State<ReadAlongView> {
   @override
   void initState() {
     super.initState();
+    // Follow the playhead frame by frame while playing, word by word.
+    _wordTicker = createTicker((_) {
+      if (widget.player.isPlaying) widget.player.syncReadAlong();
+    })..start();
     // Tracks the live scroll position so "already at the bottom" can be
     // detected even between rebuilds (ScrollablePositionedList notifies this
     // listener as the user drags / animations settle).
@@ -84,6 +91,7 @@ class _ReadAlongViewState extends State<ReadAlongView> {
 
   @override
   void dispose() {
+    _wordTicker.dispose();
     _itemPositionsListener.itemPositions.removeListener(
       _onItemPositionsChanged,
     );
@@ -590,48 +598,26 @@ class _CueParagraph extends StatelessWidget {
       color: readerTheme.text.withValues(alpha: readerTheme.dimOpacity),
     );
     final activeTextStyle = baseStyle.copyWith(
-      fontWeight: FontWeight.w700,
       color: highlightText,
+      backgroundColor: highlightBg,
     );
 
-    // Build inline spans. A WidgetSpan for the active word so it gets
-    // the pill background, TextSpan for everything else.
+    // Only the spoken word is highlighted. Everything stays a TextSpan with
+    // one font weight, so moving the highlight never reflows the line.
     final spans = <InlineSpan>[];
     for (var wi = 0; wi < cue.words.length; wi++) {
       final word = cue.words[wi];
       final isActive = isCurrent && wi == activeWordIndex;
       final isPastWord = isPastCue ||
           (isCurrent && activeWordIndex != null && wi < activeWordIndex!);
-
-      if (isActive) {
-        spans.add(
-          WidgetSpan(
-            alignment: PlaceholderAlignment.middle,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => onWordTap(word.start),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                decoration: BoxDecoration(
-                  color: highlightBg,
-                  borderRadius: BorderRadius.circular(5),
-                ),
-                child: Text(word.text, style: activeTextStyle),
-              ),
-            ),
-          ),
-        );
-      } else {
-        spans.add(
-          TextSpan(
-            text: word.text,
-            style: isPastWord ? dimStyle : baseStyle,
-            recognizer: TapGestureRecognizer()
-              ..onTap = () => onWordTap(word.start),
-          ),
-        );
-      }
+      spans.add(
+        TextSpan(
+          text: word.text,
+          style: isActive ? activeTextStyle : (isPastWord ? dimStyle : baseStyle),
+          recognizer: TapGestureRecognizer()
+            ..onTap = () => onWordTap(word.start),
+        ),
+      );
 
       // Inter-word space, except after the last word.
       if (wi < cue.words.length - 1) {
@@ -648,25 +634,7 @@ class _CueParagraph extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 18),
-      child: isCurrent
-          ? AnimatedContainer(
-              duration: const Duration(milliseconds: 250),
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(18),
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    highlightBg.withValues(alpha: 0.20),
-                    highlightBg.withValues(alpha: 0.06),
-                  ],
-                ),
-              ),
-              child: paragraph,
-            )
-          : paragraph,
+      child: paragraph,
     );
   }
 }

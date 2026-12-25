@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'local_media_grouping.dart';
 import 'local_metadata_service.dart';
+import 'readalong_api_client.dart';
 import 'progress_sync_service.dart';
 import 'mp4_chapters.dart';
 
@@ -38,6 +39,8 @@ class LocalBook {
     this.seriesSequence = '',
     this.description = '',
     this.metaSource = 'file',
+    this.folderUri,
+    this.transcriptFolder = 'transcripts',
   });
 
   final String id;
@@ -58,6 +61,11 @@ class LocalBook {
   /// (a lookup), or 'manual' (typed by the user). Anything but 'file' is
   /// kept when a folder is rescanned.
   final String metaSource;
+
+  /// The folder holding the audio; null for hand-picked files, which give no
+  /// access to their folder. Transcripts are saved in [transcriptFolder] there.
+  final String? folderUri;
+  final String transcriptFolder;
 
   LocalBook copyWith({
     String? title,
@@ -82,6 +90,8 @@ class LocalBook {
         seriesSequence: seriesSequence ?? this.seriesSequence,
         description: description ?? this.description,
         metaSource: metaSource ?? this.metaSource,
+        folderUri: folderUri,
+        transcriptFolder: transcriptFolder,
       );
 
   double get duration => tracks.fold(0, (sum, t) => sum + t.duration);
@@ -99,6 +109,8 @@ class LocalBook {
         'seriesSequence': seriesSequence,
         'description': description,
         'metaSource': metaSource,
+        'folderUri': folderUri,
+        'transcriptFolder': transcriptFolder,
       };
 
   factory LocalBook.fromJson(Map<String, dynamic> j) => LocalBook(
@@ -119,6 +131,8 @@ class LocalBook {
         seriesSequence: (j['seriesSequence'] as String?) ?? '',
         description: (j['description'] as String?) ?? '',
         metaSource: (j['metaSource'] as String?) ?? 'file',
+        folderUri: j['folderUri'] as String?,
+        transcriptFolder: (j['transcriptFolder'] as String?) ?? 'transcripts',
       );
 }
 
@@ -278,6 +292,10 @@ class LocalMediaService extends ChangeNotifier {
         if ((f['composer'] as String?)?.isNotEmpty == true)
           f['uri'] as String: f['composer'] as String
     };
+    final parents = <String, String>{
+      for (final f in raw)
+        if (f['parent'] != null) f['uri'] as String: f['parent'] as String
+    };
     final added = <LocalBook>[];
     for (final group in groupIntoBooks(files, byFolder: source != null)) {
       final first = group.files.first;
@@ -307,6 +325,11 @@ class LocalMediaService extends ChangeNotifier {
         chapters: buildChapters(group.files, embedded),
         source: source,
         coverPath: cover,
+        folderUri: parents[first.uri],
+        // A lone file may share its folder with other books, so name it.
+        transcriptFolder: group.files.length == 1
+            ? '${stripExtension(first.name)} - transcripts'
+            : 'transcripts',
       ));
     }
     // A rescan replaces what the folder held before.
@@ -315,7 +338,61 @@ class LocalMediaService extends ChangeNotifier {
     _books.removeWhere((b) => ids.contains(b.id));
     _books.addAll(added);
     await _save();
+    // Bring back transcripts saved beside the audio (after a reinstall).
+    for (final b in added) {
+      await ReadAlongApiClient().syncTranscripts(b.id);
+    }
     return added.length;
+  }
+
+  static String _transcriptName(LocalBook book, int chapter) {
+    var title = chapter < book.chapters.length
+        ? (book.chapters[chapter]['title'] as String? ?? '')
+        : '';
+    title = title.replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]'), ' ').trim();
+    if (title.length > 80) title = title.substring(0, 80).trim();
+    final number = (chapter + 1).toString().padLeft(3, '0');
+    return title.isEmpty ? '$number.vtt' : '$number - $title.vtt';
+  }
+
+  /// Saves one chapter's transcript beside the audio. False if the book's
+  /// folder isn't known or can't be written.
+  Future<bool> saveTranscript(String id, int chapter, String vtt) async {
+    await load();
+    final book = bookFor(id);
+    if (book?.folderUri == null) return false;
+    try {
+      return await _channel.invokeMethod<bool>('writeText', {
+            'dirUri': book!.folderUri,
+            'folder': book.transcriptFolder,
+            'name': _transcriptName(book, chapter),
+            'text': vtt,
+          }) ??
+          false;
+    } catch (e) {
+      debugPrint('[LocalMedia] could not save transcript: $e');
+      return false;
+    }
+  }
+
+  /// The transcripts saved beside the audio, by chapter index.
+  Future<Map<int, String>> savedTranscripts(String id) async {
+    await load();
+    final book = bookFor(id);
+    if (book?.folderUri == null) return const {};
+    try {
+      final files = await _channel.invokeMapMethod<String, String>('readTexts',
+          {'dirUri': book!.folderUri, 'folder': book.transcriptFolder});
+      final out = <int, String>{};
+      files?.forEach((name, text) {
+        final number = int.tryParse(RegExp(r'^\d+').stringMatch(name) ?? '');
+        if (number != null && number > 0) out[number - 1] = text;
+      });
+      return out;
+    } catch (e) {
+      debugPrint('[LocalMedia] could not read transcripts: $e');
+      return const {};
+    }
   }
 
   Future<List<Mp4Chapter>> _chaptersOf(ScannedFile f) async {

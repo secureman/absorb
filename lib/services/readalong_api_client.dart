@@ -176,6 +176,7 @@ class ReadAlongApiClient extends ChangeNotifier {
   Future<void> refreshBook(String itemId) async {
     await init();
     if (!_scanned.add(itemId)) return;
+    await syncTranscripts(itemId);
     final dir = await _bookDir(itemId);
     if (!await dir.exists()) return;
     final name = RegExp(r'chapter_(\d+)\.vtt$');
@@ -186,6 +187,35 @@ class ReadAlongApiClient extends ChangeNotifier {
       if (_jobs[itemId]?[chapter]?.isActive != true) {
         _set(itemId, chapter, 'done', progress: 1);
       }
+    }
+  }
+
+  /// Keeps a device book's transcripts and the copies beside its audio the
+  /// same: restores the ones the app lost and saves the ones the folder lacks.
+  Future<void> syncTranscripts(String itemId) async {
+    if (!LocalMediaService.isLocalId(itemId)) return;
+    try {
+      final saved = await LocalMediaService().savedTranscripts(itemId);
+      for (final entry in saved.entries) {
+        final file = await _vttFile(itemId, entry.key);
+        if (await file.exists()) continue;
+        await file.parent.create(recursive: true);
+        await file.writeAsString(entry.value, flush: true);
+        _set(itemId, entry.key, 'done', progress: 1);
+      }
+      final dir = await _bookDir(itemId);
+      if (!await dir.exists()) return;
+      final name = RegExp(r'chapter_(\d+)\.vtt$');
+      await for (final file in dir.list()) {
+        final m = name.firstMatch(file.path);
+        if (file is! File || m == null) continue;
+        final chapter = int.parse(m.group(1)!);
+        if (saved.containsKey(chapter)) continue;
+        await LocalMediaService()
+            .saveTranscript(itemId, chapter, await file.readAsString());
+      }
+    } catch (e) {
+      debugPrint('[ReadAlong] transcript sync failed: $e');
     }
   }
 
@@ -409,8 +439,12 @@ class ReadAlongApiClient extends ChangeNotifier {
     // Write beside, then rename: a half-written file must never look finished.
     final target = await _vttFile(itemId, chapter);
     final partial = File('${target.path}.part');
-    await partial.writeAsString(buildVtt(words), flush: true);
+    final vtt = buildVtt(words);
+    await partial.writeAsString(vtt, flush: true);
     await partial.rename(target.path);
+    if (LocalMediaService.isLocalId(itemId)) {
+      await LocalMediaService().saveTranscript(itemId, chapter, vtt);
+    }
     for (final f in saved) {
       await f.delete();
     }

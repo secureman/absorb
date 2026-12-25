@@ -6,6 +6,8 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../providers/auth_provider.dart';
 import '../providers/library_provider.dart';
+import '../services/local_media_service.dart';
+import '../services/local_stats_service.dart';
 import '../services/audio_player_service.dart';
 import '../services/scoped_prefs.dart';
 import '../services/user_account_service.dart';
@@ -28,6 +30,8 @@ class StatsScreen extends StatefulWidget {
 class _StatsScreenState extends State<StatsScreen>
     with SingleTickerProviderStateMixin {
   Map<String, dynamic>? _stats;
+  // As the server sent it; [_stats] is this plus the phone's own listening.
+  Map<String, dynamic>? _serverStats;
   List<dynamic> _sessions = [];
   bool _isLoading = true;
   int _booksFinished = 0;
@@ -83,12 +87,14 @@ class _StatsScreenState extends State<StatsScreen>
         CurvedAnimation(parent: _animController, curve: Curves.easeOutCubic);
     _scrollController.addListener(_onScroll);
     PlayerSettings.settingsChanged.addListener(_onSettingsChanged);
+    LocalStatsService().addListener(_onLocalStats);
     _loadStats();
     _loadGoalSettings();
   }
 
   @override
   void dispose() {
+    LocalStatsService().removeListener(_onLocalStats);
     _scrollController.removeListener(_onScroll);
     PlayerSettings.settingsChanged.removeListener(_onSettingsChanged);
     _scrollController.dispose();
@@ -291,6 +297,11 @@ class _StatsScreenState extends State<StatsScreen>
   static const _kStats = 'cached_stats';
   static const _kSessions = 'cached_sessions';
 
+  void _onLocalStats() {
+    if (!mounted || _isLoading) return;
+    setState(() => _stats = LocalStatsService().merge(_serverStats));
+  }
+
   Future<void> _loadStats() async {
     final accountScope = UserAccountService().activeScopeKey;
     bool isActiveAccount() =>
@@ -313,6 +324,10 @@ class _StatsScreenState extends State<StatsScreen>
       });
     }
 
+    await LocalMediaService().load();
+    await LocalStatsService().load();
+    if (!isActiveAccount()) return;
+
     // Load cached data first so the page renders immediately even offline.
     if (_isLoading) {
       final cachedStats = prefs.getString(statsCacheKey);
@@ -324,9 +339,11 @@ class _StatsScreenState extends State<StatsScreen>
             : <dynamic>[];
         if (mounted) {
           setState(() {
-            _stats = stats;
+            _serverStats = stats;
+            _stats = LocalStatsService().merge(stats);
             _sessions = sessions;
-            _booksFinished = lib.finishedBooksCount;
+            _booksFinished =
+                lib.finishedBooksCount + LocalStatsService().finishedBooks;
             _episodesFinished = lib.finishedEpisodesCount;
             _booksFinishedThisYear = lib.finishedBooksThisYearCount;
             _episodesFinishedThisYear = lib.finishedEpisodesThisYearCount;
@@ -339,14 +356,24 @@ class _StatsScreenState extends State<StatsScreen>
     }
 
     if (api == null) {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) {
+        setState(() {
+          _stats = LocalStatsService().merge(_serverStats);
+          _booksFinished =
+              lib.finishedBooksCount + LocalStatsService().finishedBooks;
+          _isLoading = false;
+        });
+        _animController.reset();
+        _animController.forward();
+      }
       return;
     }
 
     // Phase 1: load core stats from network and cache them.
     final stats = await api.getListeningStats();
     if (!mounted || !isActiveAccount()) return;
-    final finishedBooks = lib.finishedBooksCount;
+    final finishedBooks =
+        lib.finishedBooksCount + LocalStatsService().finishedBooks;
     final finishedEpisodes = lib.finishedEpisodesCount;
     final finishedBooksYear = lib.finishedBooksThisYearCount;
     final finishedEpisodesYear = lib.finishedEpisodesThisYearCount;
@@ -357,7 +384,10 @@ class _StatsScreenState extends State<StatsScreen>
 
     if (mounted) {
       setState(() {
-        _stats = stats ?? _stats; // keep cached if network failed
+        _serverStats = stats ?? _serverStats; // keep cached if network failed
+        if (_serverStats != null || LocalStatsService().merge(null)['totalTime'] > 0) {
+          _stats = LocalStatsService().merge(_serverStats);
+        }
         _booksFinished = finishedBooks;
         _episodesFinished = finishedEpisodes;
         _booksFinishedThisYear = finishedBooksYear;

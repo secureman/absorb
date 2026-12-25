@@ -59,6 +59,20 @@ class LocalMedia(private val activity: Activity) {
                     call.argument<Number>("length")!!.toInt(),
                 )
             }
+            "writeText" -> background(result) {
+                writeText(
+                    Uri.parse(call.argument<String>("dirUri")!!),
+                    call.argument<String>("folder")!!,
+                    call.argument<String>("name")!!,
+                    call.argument<String>("text")!!,
+                )
+            }
+            "readTexts" -> background(result) {
+                readTexts(
+                    Uri.parse(call.argument<String>("dirUri")!!),
+                    call.argument<String>("folder")!!,
+                )
+            }
             "saveCover" -> background(result) {
                 saveCover(
                     Uri.parse(call.argument<String>("uri")!!),
@@ -76,7 +90,9 @@ class LocalMedia(private val activity: Activity) {
             return
         }
         intent.addFlags(
-            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
         )
         pending = result
         try {
@@ -114,6 +130,16 @@ class LocalMedia(private val activity: Activity) {
     }
 
     private fun persist(uri: Uri) {
+        // Write access lets transcripts be saved beside the audio.
+        try {
+            activity.contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+            return
+        } catch (e: SecurityException) {
+            Log.w(TAG, "No write access to $uri: ${e.message}")
+        }
         try {
             activity.contentResolver.takePersistableUriPermission(
                 uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
@@ -175,7 +201,10 @@ class LocalMedia(private val activity: Activity) {
                 }
             }
         }
-        for ((uri, name) in audio) out.add(describe(uri, name, path) + ("cover" to cover))
+        val parent = DocumentsContract.buildDocumentUriUsingTree(tree, documentId).toString()
+        for ((uri, name) in audio) {
+            out.add(describe(uri, name, path) + ("cover" to cover) + ("parent" to parent))
+        }
         for ((id, name) in folders) walk(tree, id, "$path/$name", depth + 1, out)
     }
 
@@ -202,6 +231,54 @@ class LocalMedia(private val activity: Activity) {
             retriever.release()
         }
         return info
+    }
+
+    /** Name to (uri, isDirectory) for everything directly inside [dir]. */
+    private fun childrenOf(dir: Uri): Map<String, Pair<Uri, Boolean>> {
+        val out = mutableMapOf<String, Pair<Uri, Boolean>>()
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(
+            dir, DocumentsContract.getDocumentId(dir)
+        )
+        val columns = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+        )
+        activity.contentResolver.query(children, columns, null, null, null)?.use { c ->
+            while (c.moveToNext()) {
+                val name = c.getString(1) ?: continue
+                out[name] = DocumentsContract.buildDocumentUriUsingTree(dir, c.getString(0)) to
+                    (c.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR)
+            }
+        }
+        return out
+    }
+
+    private fun writeText(dir: Uri, folder: String, name: String, text: String): Boolean {
+        val resolver = activity.contentResolver
+        val target = childrenOf(dir)[folder]?.takeIf { it.second }?.first
+            ?: DocumentsContract.createDocument(
+                resolver, dir, DocumentsContract.Document.MIME_TYPE_DIR, folder
+            )
+            ?: return false
+        // A generic type, so the provider keeps the name exactly as given.
+        val file = childrenOf(target)[name]?.first
+            ?: DocumentsContract.createDocument(resolver, target, "application/octet-stream", name)
+            ?: return false
+        resolver.openOutputStream(file, "wt")?.use { it.write(text.toByteArray()) } ?: return false
+        return true
+    }
+
+    private fun readTexts(dir: Uri, folder: String): Map<String, String> {
+        val target = childrenOf(dir)[folder]?.takeIf { it.second }?.first ?: return emptyMap()
+        val out = mutableMapOf<String, String>()
+        for ((name, entry) in childrenOf(target)) {
+            if (entry.second || !name.endsWith(".vtt")) continue
+            activity.contentResolver.openInputStream(entry.first)?.use {
+                out[name] = it.readBytes().toString(Charsets.UTF_8)
+            }
+        }
+        return out
     }
 
     private fun displayName(uri: Uri): String {
