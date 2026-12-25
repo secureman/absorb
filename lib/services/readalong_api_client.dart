@@ -168,7 +168,10 @@ class ReadAlongApiClient extends ChangeNotifier {
   }
 
   /// Makes [itemId]'s finished transcripts show up in [statusFor].
-  void startMonitoring(String itemId) => unawaited(refreshBook(itemId));
+  void startMonitoring(String itemId) {
+    // There is no transcript storage in a browser.
+    if (!kIsWeb) unawaited(refreshBook(itemId));
+  }
 
   /// Kept so callers can pair it with [startMonitoring]; nothing to release.
   void stopMonitoring(String itemId) {}

@@ -3,6 +3,7 @@ import AppIntents
 import WidgetKit
 import SwiftUI
 import AVFAudio
+import CoreImage
 import ImageIO
 
 private let appGroup = "group.com.barnabas.absorb"
@@ -42,6 +43,10 @@ struct NowPlayingEntry: TimelineEntry {
     let coverImage: UIImage?
     let skipBack: Int
     let skipForward: Int
+    /// The app's Liquid Glass look is on.
+    var glass: Bool = false
+    /// A blur of the cover for the glass to sit on.
+    var softCover: UIImage? = nil
 
     var progress: Double {
         let len = segEndS - segStartS
@@ -58,7 +63,8 @@ struct NowPlayingEntry: TimelineEntry {
             isPlaying: isPlaying, positionS: positionS,
             segStartS: segStartS, segEndS: segEndS, totalS: totalS,
             speed: speed, speedAdjusted: speedAdjusted, coverImage: coverImage,
-            skipBack: skipBack, skipForward: skipForward
+            skipBack: skipBack, skipForward: skipForward,
+            glass: glass, softCover: softCover
         )
     }
 }
@@ -225,6 +231,7 @@ struct NowPlayingProvider: TimelineProvider {
         let skipBack = d?.integer(forKey: "widget_skip_back") ?? 0
         let skipForward = d?.integer(forKey: "widget_skip_forward") ?? 0
         let coverPath = d?.string(forKey: "widget_cover_path") ?? ""
+        let glass = d?.bool(forKey: "widget_glass") ?? false
 
         var cover: UIImage? = nil
         var coverStatus = "empty"
@@ -260,13 +267,28 @@ struct NowPlayingProvider: TimelineProvider {
             speedAdjusted: speedAdjusted,
             coverImage: cover,
             skipBack: skipBack > 0 ? skipBack : 10,
-            skipForward: skipForward > 0 ? skipForward : 30
+            skipForward: skipForward > 0 ? skipForward : 30,
+            glass: glass,
+            softCover: glass ? cover.map(softened) : nil
         )
         return Snapshot(entry: entry, chapters: chapters, chapterMode: chapterMode)
     }
 }
 
 // MARK: - Cover Art
+
+private extension Image {
+    /// Tinted and Clear home screens flatten an image to one flat color
+    /// unless it asks to keep its own (GH #402).
+    @ViewBuilder
+    func keepingOwnColors() -> some View {
+        if #available(iOS 18.0, *) {
+            self.widgetAccentedRenderingMode(.fullColor)
+        } else {
+            self
+        }
+    }
+}
 
 struct CoverArtView: View {
     let image: UIImage?
@@ -276,6 +298,7 @@ struct CoverArtView: View {
         if let image = image {
             Image(uiImage: image)
                 .resizable()
+                .keepingOwnColors()
                 .aspectRatio(contentMode: .fill)
                 .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
         } else {
@@ -286,6 +309,104 @@ struct CoverArtView: View {
                         .font(.title2)
                         .foregroundStyle(.secondary)
                 }
+        }
+    }
+}
+
+// MARK: - Glass look
+//
+// With the app's Liquid Glass look on, the widgets wear it too. A widget
+// can't see the wallpaper behind it, so the glass sits on a blur of the
+// book's own cover.
+
+/// The cover shrunk and blurred, to be stretched back up behind the glass.
+private func softened(_ image: UIImage) -> UIImage {
+    let side: CGFloat = 64
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    format.opaque = true
+    let small = UIGraphicsImageRenderer(
+        size: CGSize(width: side, height: side), format: format
+    ).image { _ in
+        image.draw(in: CGRect(x: 0, y: 0, width: side, height: side))
+    }
+    guard let input = CIImage(image: small) else { return small }
+    let blurred = input
+        .clampedToExtent()
+        .applyingGaussianBlur(sigma: 5)
+        .cropped(to: input.extent)
+    guard let cg = CIContext().createCGImage(blurred, from: input.extent) else {
+        return small
+    }
+    return UIImage(cgImage: cg)
+}
+
+private struct WidgetGlass<S: InsettableShape>: View {
+    let shape: S
+    var strength: Double = 1
+
+    var body: some View {
+        shape
+            .fill(.white.opacity(0.13 * strength))
+            .overlay {
+                shape.strokeBorder(
+                    LinearGradient(
+                        colors: [.white.opacity(0.5), .white.opacity(0.08)],
+                        startPoint: .top, endPoint: .bottom
+                    ),
+                    lineWidth: 1
+                )
+            }
+    }
+}
+
+private struct SoftCoverFill: View {
+    let image: UIImage
+    let veil: Double
+
+    var body: some View {
+        GeometryReader { geo in
+            Image(uiImage: image)
+                .resizable()
+                .interpolation(.high)
+                .keepingOwnColors()
+                .scaledToFill()
+                .frame(width: geo.size.width, height: geo.size.height)
+                .clipped()
+                .overlay { Color.black.opacity(veil) }
+        }
+    }
+}
+
+/// The plain widgets' background: the usual gray, or under the glass look
+/// the cover's blur, with the text kept light on top of it.
+private struct GlassBacking: ViewModifier {
+    let entry: NowPlayingEntry
+
+    func body(content: Content) -> some View {
+        if entry.glass, let soft = entry.softCover {
+            content
+                .environment(\.colorScheme, .dark)
+                .containerBackground(for: .widget) {
+                    SoftCoverFill(image: soft, veil: 0.38)
+                }
+        } else {
+            content.containerBackground(.fill.tertiary, for: .widget)
+        }
+    }
+}
+
+private extension View {
+    /// A glass capsule behind a row of controls.
+    @ViewBuilder
+    func glassBar(_ on: Bool, horizontal: CGFloat, vertical: CGFloat) -> some View {
+        if on {
+            self
+                .padding(.horizontal, horizontal)
+                .padding(.vertical, vertical)
+                .background { WidgetGlass(shape: Capsule()) }
+        } else {
+            self
         }
     }
 }
@@ -313,7 +434,7 @@ struct SmallWidgetView: View {
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-            HStack(spacing: 18) {
+            HStack(spacing: entry.glass ? 12 : 18) {
                 Button(intent: AbsorbSkipBackIntent()) {
                     Image(systemName: "backward.fill")
                         .font(.title3)
@@ -347,8 +468,9 @@ struct SmallWidgetView: View {
             }
             .buttonStyle(.plain)
             .foregroundStyle(.primary)
+            .glassBar(entry.glass, horizontal: 4, vertical: 1)
         }
-        .containerBackground(.fill.tertiary, for: .widget)
+        .modifier(GlassBacking(entry: entry))
     }
 }
 
@@ -377,7 +499,7 @@ struct MediumWidgetView: View {
 
                 Spacer(minLength: 0)
 
-                HStack(spacing: 28) {
+                HStack(spacing: entry.glass ? 16 : 28) {
                     Button(intent: AbsorbSkipBackIntent()) {
                         Image(systemName: "backward.fill")
                             .font(.title3)
@@ -410,12 +532,13 @@ struct MediumWidgetView: View {
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(.primary)
+                .glassBar(entry.glass, horizontal: 8, vertical: 2)
 
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .containerBackground(.fill.tertiary, for: .widget)
+        .modifier(GlassBacking(entry: entry))
     }
 }
 
@@ -486,13 +609,29 @@ private struct ArtSkipIcon: View {
 private struct ArtPlayIcon: View {
     let isPlaying: Bool
     let diameter: CGFloat
+    var glass = false
+    @Environment(\.widgetRenderingMode) private var renderingMode
 
     var body: some View {
-        Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+        let glyph = Image(systemName: isPlaying ? "pause.fill" : "play.fill")
             .font(.system(size: diameter * 0.42, weight: .semibold))
-            .foregroundStyle(.black)
-            .frame(width: diameter, height: diameter)
-            .background(.white, in: Circle())
+        if renderingMode == .accented {
+            // A black glyph on a white disc flattens to a blank disc there.
+            glyph
+                .foregroundStyle(.white)
+                .frame(width: diameter, height: diameter)
+                .background { Circle().strokeBorder(.white, lineWidth: 1.5) }
+        } else if glass {
+            glyph
+                .foregroundStyle(.white)
+                .frame(width: diameter, height: diameter)
+                .background { WidgetGlass(shape: Circle(), strength: 2) }
+        } else {
+            glyph
+                .foregroundStyle(.black)
+                .frame(width: diameter, height: diameter)
+                .background(.white, in: Circle())
+        }
     }
 }
 
@@ -501,6 +640,7 @@ private struct ArtControlsRow: View {
     let playDiameter: CGFloat
     let skipSize: CGFloat
     let spacing: CGFloat
+    var barInset: CGFloat = 8
 
     var body: some View {
         HStack(spacing: spacing) {
@@ -511,13 +651,13 @@ private struct ArtControlsRow: View {
             }
             if entry.hasBook {
                 Button(intent: AbsorbPlayPauseIntent()) {
-                    ArtPlayIcon(isPlaying: entry.isPlaying, diameter: playDiameter)
+                    ArtPlayIcon(isPlaying: entry.isPlaying, diameter: playDiameter, glass: entry.glass)
                         .contentShape(Circle())
                 }
             } else {
                 // No session loaded - launch the app so it can cold-resume.
                 Link(destination: playPauseURL) {
-                    ArtPlayIcon(isPlaying: false, diameter: playDiameter)
+                    ArtPlayIcon(isPlaying: false, diameter: playDiameter, glass: entry.glass)
                         .contentShape(Circle())
                 }
             }
@@ -530,11 +670,39 @@ private struct ArtControlsRow: View {
         .buttonStyle(.plain)
         .foregroundStyle(.white)
         .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
+        .glassBar(entry.glass, horizontal: barInset, vertical: 4)
     }
 }
 
+// The scrim as a picture: on Tinted and Clear home screens a drawn gradient
+// turns into a white haze, an image can keep its black.
+private let artScrimImage: UIImage = {
+    let size = CGSize(width: 1, height: 256)
+    let format = UIGraphicsImageRendererFormat()
+    format.opaque = false
+    format.scale = 1
+    return UIGraphicsImageRenderer(size: size, format: format).image { ctx in
+        let colors = [
+            UIColor.black.withAlphaComponent(0).cgColor,
+            UIColor.black.withAlphaComponent(0.65).cgColor,
+        ] as CFArray
+        guard let gradient = CGGradient(
+            colorsSpace: CGColorSpaceCreateDeviceRGB(),
+            colors: colors,
+            locations: [0.35, 1.0]
+        ) else { return }
+        ctx.cgContext.drawLinearGradient(
+            gradient,
+            start: .zero,
+            end: CGPoint(x: 0, y: size.height),
+            options: []
+        )
+    }
+}()
+
 private struct ArtCoverBackground: View {
     let entry: NowPlayingEntry
+    @Environment(\.widgetRenderingMode) private var renderingMode
 
     var body: some View {
         // GeometryReader pins the filled image to the widget's exact bounds;
@@ -544,23 +712,84 @@ private struct ArtCoverBackground: View {
                 if let image = entry.coverImage {
                     Image(uiImage: image)
                         .resizable()
+                        .keepingOwnColors()
                         .scaledToFill()
                         .frame(width: geo.size.width, height: geo.size.height)
                         .clipped()
-                } else {
+                } else if renderingMode != .accented {
                     LinearGradient(
                         colors: [Color(white: 0.28), Color(white: 0.10)],
                         startPoint: .top, endPoint: .bottom
                     )
                 }
-                LinearGradient(
-                    stops: [
-                        .init(color: .black.opacity(0.0), location: 0.35),
-                        .init(color: .black.opacity(0.65), location: 1.0),
-                    ],
-                    startPoint: .top, endPoint: .bottom
-                )
+                if renderingMode != .accented, entry.glass, let soft = entry.softCover {
+                    // The cover melts into its own blur where the text
+                    // and the controls sit.
+                    Image(uiImage: soft)
+                        .resizable()
+                        .interpolation(.high)
+                        .scaledToFill()
+                        .frame(width: geo.size.width, height: geo.size.height)
+                        .clipped()
+                        .mask {
+                            LinearGradient(
+                                stops: [
+                                    .init(color: .clear, location: 0.30),
+                                    .init(color: .black, location: 0.62),
+                                ],
+                                startPoint: .top, endPoint: .bottom
+                            )
+                        }
+                    LinearGradient(
+                        stops: [
+                            .init(color: .black.opacity(0.0), location: 0.30),
+                            .init(color: .black.opacity(0.42), location: 1.0),
+                        ],
+                        startPoint: .top, endPoint: .bottom
+                    )
+                } else if renderingMode != .accented {
+                    LinearGradient(
+                        stops: [
+                            .init(color: .black.opacity(0.0), location: 0.35),
+                            .init(color: .black.opacity(0.65), location: 1.0),
+                        ],
+                        startPoint: .top, endPoint: .bottom
+                    )
+                } else if entry.coverImage != nil {
+                    Image(uiImage: artScrimImage)
+                        .resizable()
+                        .keepingOwnColors()
+                        .frame(width: geo.size.width, height: geo.size.height)
+                }
             }
+        }
+    }
+}
+
+/// Tinted and Clear home screens throw away a widget's container background,
+/// which is where the cover is drawn, so there it goes behind the content.
+private struct ArtCoverBacking: ViewModifier {
+    let entry: NowPlayingEntry
+    @Environment(\.widgetRenderingMode) private var renderingMode
+    @Environment(\.widgetContentMargins) private var margins
+
+    func body(content: Content) -> some View {
+        if renderingMode == .accented {
+            content
+                .background {
+                    ArtCoverBackground(entry: entry)
+                        .padding(EdgeInsets(
+                            top: -margins.top,
+                            leading: -margins.leading,
+                            bottom: -margins.bottom,
+                            trailing: -margins.trailing
+                        ))
+                        .clipShape(ContainerRelativeShape())
+                }
+                .containerBackground(for: .widget) { Color.clear }
+        } else {
+            content
+                .containerBackground(for: .widget) { ArtCoverBackground(entry: entry) }
         }
     }
 }
@@ -596,10 +825,10 @@ private struct ArtSmallView: View {
     var body: some View {
         VStack {
             Spacer()
-            ArtControlsRow(entry: entry, playDiameter: 34, skipSize: 15, spacing: 14)
+            ArtControlsRow(entry: entry, playDiameter: 34, skipSize: 15, spacing: entry.glass ? 8 : 14, barInset: 2)
         }
         .frame(maxWidth: .infinity)
-        .containerBackground(for: .widget) { ArtCoverBackground(entry: entry) }
+        .modifier(ArtCoverBacking(entry: entry))
     }
 }
 
@@ -627,7 +856,7 @@ private struct ArtMediumView: View {
                 .padding(.top, 6)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .containerBackground(for: .widget) { ArtCoverBackground(entry: entry) }
+        .modifier(ArtCoverBacking(entry: entry))
     }
 }
 
@@ -691,12 +920,12 @@ private struct ArtLargeView: View {
                 .foregroundStyle(.white.opacity(0.75))
                 .shadow(color: .black.opacity(0.45), radius: 2, y: 1)
             }
-            ArtControlsRow(entry: entry, playDiameter: 44, skipSize: 19, spacing: 38)
+            ArtControlsRow(entry: entry, playDiameter: 44, skipSize: 19, spacing: 38, barInset: 12)
                 .frame(maxWidth: .infinity)
                 .padding(.top, 8)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .containerBackground(for: .widget) { ArtCoverBackground(entry: entry) }
+        .modifier(ArtCoverBacking(entry: entry))
     }
 }
 
@@ -736,17 +965,33 @@ struct ArtNowPlayingWidget: Widget {
 
 // MARK: - Stats Widget
 
+private let statsURL = URL(string: "audiobookshelf://widget/stats?homeWidget")!
+
 struct StatsEntry: TimelineEntry {
     let date: Date
     let todaySeconds: Int
     let weekSeconds: Int
     let streakDays: Int
     let booksThisYear: Int
+    /// This week's seconds per day, week start first. Empty when the app has
+    /// not pushed them yet, which hides the bars.
+    let days: [Int]
+    let todayIndex: Int
+    let accent: Color?
 }
 
 struct StatsProvider: TimelineProvider {
     func placeholder(in context: Context) -> StatsEntry {
-        StatsEntry(date: .now, todaySeconds: 1800, weekSeconds: 14400, streakDays: 12, booksThisYear: 8)
+        StatsEntry(
+            date: .now,
+            todaySeconds: 1800,
+            weekSeconds: 14400,
+            streakDays: 12,
+            booksThisYear: 8,
+            days: [3600, 5400, 900, 2700, 1800, 0, 0],
+            todayIndex: 4,
+            accent: nil
+        )
     }
 
     func getSnapshot(in context: Context, completion: @escaping (StatsEntry) -> Void) {
@@ -767,14 +1012,34 @@ struct StatsProvider: TimelineProvider {
         let week = d?.integer(forKey: "widget_stats_week") ?? 0
         let streak = d?.integer(forKey: "widget_stats_streak") ?? 0
         let books = d?.integer(forKey: "widget_stats_books_year") ?? 0
+        let parsed = (d?.string(forKey: "widget_stats_days") ?? "")
+            .split(separator: ",", omittingEmptySubsequences: false)
+            .map { Int($0.trimmingCharacters(in: .whitespaces)) }
+        let days = parsed.count == 7 && !parsed.contains(nil) ? parsed.compactMap { $0 } : []
+        let todayIndex = d?.object(forKey: "widget_stats_day_index") as? Int ?? -1
+        let accent = (d?.object(forKey: "widget_stats_accent") as? Int).map(colorFromARGB)
         return StatsEntry(
             date: .now,
             todaySeconds: today,
             weekSeconds: week,
             streakDays: streak,
-            booksThisYear: books
+            booksThisYear: books,
+            days: (0..<7).contains(todayIndex) ? days : [],
+            todayIndex: todayIndex,
+            accent: accent
         )
     }
+}
+
+private func colorFromARGB(_ value: Int) -> Color {
+    let v = UInt32(truncatingIfNeeded: value)
+    return Color(
+        .sRGB,
+        red: Double((v >> 16) & 0xFF) / 255,
+        green: Double((v >> 8) & 0xFF) / 255,
+        blue: Double(v & 0xFF) / 255,
+        opacity: 1
+    )
 }
 
 private func formatListeningTime(_ seconds: Int) -> String {
@@ -790,12 +1055,14 @@ private func formatListeningTime(_ seconds: Int) -> String {
 struct StatTile: View {
     let value: String
     let label: String
+    var tint: Color? = nil
 
     var body: some View {
         VStack(spacing: 2) {
             Text(value)
                 .font(.title3)
                 .fontWeight(.semibold)
+                .foregroundStyle(tint ?? Color.primary)
                 .minimumScaleFactor(0.6)
                 .lineLimit(1)
             Text(label)
@@ -807,20 +1074,65 @@ struct StatTile: View {
     }
 }
 
-struct StatsWidgetView: View {
-    let entry: StatsEntry
+/// The week as seven capsules centered on a line, like the app icon. Only
+/// today's takes the accent.
+struct WeekBars: View {
+    let days: [Int]
+    let todayIndex: Int
+    let accent: Color
 
     var body: some View {
-        VStack(spacing: 6) {
-            HStack(spacing: 4) {
-                StatTile(value: formatListeningTime(entry.todaySeconds), label: "Today")
-                StatTile(value: formatListeningTime(entry.weekSeconds), label: "This week")
+        GeometryReader { geo in
+            let peak = CGFloat(max(days.max() ?? 0, 1))
+            let pitch = min(geo.size.width / 7, 26)
+            let barWidth = min(pitch * 0.45, geo.size.height)
+            HStack(spacing: pitch - barWidth) {
+                ForEach(0..<7, id: \.self) { i in
+                    Capsule()
+                        .fill(i == todayIndex ? accent : Color.primary.opacity(i < todayIndex ? 0.6 : 0.2))
+                        .frame(
+                            width: barWidth,
+                            height: max(barWidth, geo.size.height * CGFloat(max(days[i], 0)) / peak)
+                        )
+                }
             }
-            HStack(spacing: 4) {
-                StatTile(value: "\(entry.streakDays)", label: "Day streak")
-                StatTile(value: "\(entry.booksThisYear)", label: "Books this year")
+            .frame(width: geo.size.width, height: geo.size.height)
+        }
+    }
+}
+
+struct StatsWidgetView: View {
+    let entry: StatsEntry
+    @Environment(\.widgetFamily) var family
+    @Environment(\.colorScheme) var colorScheme
+
+    // The pushed accent is the dark theme's and too pale on a light widget.
+    private var accent: Color {
+        colorScheme == .dark ? (entry.accent ?? Color.primary) : Color.primary
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            VStack(spacing: 6) {
+                HStack(spacing: 4) {
+                    StatTile(value: formatListeningTime(entry.todaySeconds), label: "Today")
+                    StatTile(value: formatListeningTime(entry.weekSeconds), label: "This week")
+                }
+                HStack(spacing: 4) {
+                    StatTile(
+                        value: "\(entry.streakDays)",
+                        label: "Day streak",
+                        tint: entry.todaySeconds > 0 && entry.streakDays > 0 ? accent : nil
+                    )
+                    StatTile(value: "\(entry.booksThisYear)", label: "Books this year")
+                }
+            }
+            if family == .systemMedium && entry.days.count == 7 {
+                WeekBars(days: entry.days, todayIndex: entry.todayIndex, accent: accent)
+                    .frame(width: 110)
             }
         }
+        .widgetURL(statsURL)
         .containerBackground(.fill.tertiary, for: .widget)
     }
 }

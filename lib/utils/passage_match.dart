@@ -116,6 +116,57 @@ String? correctFromEpub(({String epubPath, String transcript}) args) {
   return _snapToSentences(sections[b.section], b.start, b.end);
 }
 
+/// What the book says next, after a matched passage.
+typedef PassageWithNext = ({String passage, String continuation});
+
+/// [correctFromEpub], plus the book's next couple of sentences after the
+/// matched passage. The continuation is text the audio window never reached -
+/// the live transcript shows it as an estimated preview until the real
+/// transcription of that stretch lands.
+PassageWithNext? correctFromEpubWithNext(
+    ({String epubPath, String transcript}) args) {
+  final passage = correctFromEpub(args);
+  if (passage == null) return null;
+  // Find the passage again to know where it ends. Cheap next to the match
+  // itself, and it keeps correctFromEpub's shape untouched for its other
+  // callers.
+  try {
+    for (final text in _epubSectionTexts(args.epubPath)) {
+      final normalized = text.replaceAll(RegExp(r'\s+'), ' ');
+      final idx = normalized.indexOf(passage);
+      if (idx < 0) continue;
+      return (
+        passage: passage,
+        continuation: _followingSentences(normalized, idx + passage.length),
+      );
+    }
+  } catch (e) {
+    debugPrint('[PassageMatch] continuation lookup failed: $e');
+  }
+  return (passage: passage, continuation: '');
+}
+
+/// Up to two sentences (bounded) after [from], for the estimated preview.
+String _followingSentences(String text, int from) {
+  final maxE = (from + 320).clamp(0, text.length);
+  var sentences = 0;
+  var e = maxE;
+  for (var i = from; i < maxE; i++) {
+    final c = text[i];
+    if (c == '.' || c == '!' || c == '?') {
+      var j = i + 1;
+      while (j < text.length && const ['"', "'", '”', '’'].contains(text[j])) {
+        j++;
+      }
+      if (++sentences >= 2) {
+        e = j;
+        break;
+      }
+    }
+  }
+  return text.substring(from, e).trim();
+}
+
 class _Candidate {
   final int section;
   final int start;
@@ -148,6 +199,12 @@ String _stripHtml(String html) {
       .replaceAll(RegExp(r'<(script|style)[\s\S]*?</\1>', caseSensitive: false), ' ')
       .replaceAll(RegExp(r'</(p|div|h[1-6]|li|blockquote)>', caseSensitive: false), '\n')
       .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n')
+      // Inline tags add no space on the page: "<i>Kermit</i>." reads
+      // "Kermit.", and a space there kept read along from finding it.
+      .replaceAll(
+          RegExp(r'</?(a|abbr|b|bdi|bdo|cite|code|em|font|i|kbd|mark|q|s|samp|small|span|strong|sub|sup|u|var)\b[^>]*>',
+              caseSensitive: false),
+          '')
       .replaceAll(RegExp(r'<[^>]+>'), ' ');
   s = s
       .replaceAll('&amp;', '&')
@@ -198,7 +255,7 @@ String _snapToSentences(String text, int start, int end) {
       s = i + 1;
       break;
     }
-    if (c == '.' || c == '!' || c == '?') {
+    if (c == '.' || c == '!' || c == '?' || c == '\u2026') {
       s = i + 1;
       break;
     }
@@ -206,7 +263,7 @@ String _snapToSentences(String text, int start, int end) {
   final maxE = (end + 260).clamp(0, text.length);
   for (var i = end; i < maxE; i++) {
     final c = text[i];
-    if (c == '.' || c == '!' || c == '?') {
+    if (c == '.' || c == '!' || c == '?' || c == '\u2026') {
       var j = i + 1;
       while (j < text.length && const ['"', "'", '”', '’'].contains(text[j])) {
         j++;

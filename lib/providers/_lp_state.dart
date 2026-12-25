@@ -2,12 +2,19 @@ part of 'library_provider.dart';
 
 mixin _StateMixin on ChangeNotifier {
   AuthProvider? _auth;
-  ApiService? get _api => _auth?.apiService;
+  // Signed out, the library makes no server calls and shows what is on the
+  // phone, like offline.
+  ApiService? get _api => _signedOut ? null : _auth?.apiService;
+  bool get _signedOut => _auth?.isSignedOut ?? false;
 
   List<dynamic> _libraries = [];
   bool _librariesFromCache = false;
   String? _selectedLibraryId;
   List<dynamic> _personalizedSections = [];
+  // Books and series just taken off the Continue shelves, kept off them
+  // until the server's own lists catch up.
+  final Map<String, DateTime> _hiddenShelfItems = {};
+  final Map<String, DateTime> _hiddenShelfSeries = {};
   List<dynamic> _series = [];
   bool _isLoading = false;
   bool _isLoadingSeries = false;
@@ -43,8 +50,13 @@ mixin _StateMixin on ChangeNotifier {
   static const _progressShelvesFetchCooldown = Duration(seconds: 20);
   static const _rssHydrationCooldown = Duration(minutes: 10);
   Timer? _progressRefreshDebounce;
+  Timer? _ebookSpotsSaveTimer;
+  // Saved ebook places are only written once they have been read back, so
+  // an early save can't replace them with a half-built list.
+  bool _ebookSpotsLoaded = false;
   static const _progressDrivenShelfIds = <String>[
     'continue-listening',
+    'continue-reading',
     'continue-series',
     'listen-again',
   ];
@@ -52,10 +64,12 @@ mixin _StateMixin on ChangeNotifier {
   List<dynamic> _playlists = [];
   bool _isLoadingPlaylists = false;
   Future<void>? _playlistsInFlight;
+  String? _playlistsInFlightFor;
 
   List<dynamic> _collections = [];
   bool _isLoadingCollections = false;
   Future<void>? _collectionsInFlight;
+  String? _collectionsInFlightFor;
 
   List<String> _sectionOrder = [];
   Set<String> _hiddenSectionIds = {};
@@ -84,6 +98,8 @@ mixin _StateMixin on ChangeNotifier {
   bool _isReconnecting = false;
   Timer? _serverPingTimer;
   Timer? _healthCheckTimer;
+  Timer? _bookOrbitPollTimer;
+  String? _bookOrbitPollSeen;
   Timer? _localProbeTimer;
   int _localProbeFailures = 0;
   DateTime? _localLastReachableAt;
@@ -100,6 +116,10 @@ mixin _StateMixin on ChangeNotifier {
   Map<String, Map<String, dynamic>> _progressMap = {};
   final Map<String, double> _localProgressOverrides = {};
   final Set<String> _resetItems = {};
+
+  /// Marked finished on this device since the app started, by reaching the
+  /// end or by hand.
+  final Set<String> _finishedHere = {};
 
   Set<String> _manualAbsorbAdds = {};
   Set<String> _finishedManualAbsorbAdds = {};
@@ -136,10 +156,10 @@ mixin _StateMixin on ChangeNotifier {
   bool get isLoadingCollections => _isLoadingCollections;
   List<String> get sectionOrder => _sectionOrder;
   Set<String> get hiddenSectionIds => _hiddenSectionIds;
-  // Without a server (books on the phone only) there is nothing to be offline
-  // from, and no ping could ever bring the app back.
+  // Books on the phone only (no server) have nothing to be offline from.
   bool get isOffline =>
-      (_auth?.isAuthenticated ?? false) && (_manualOffline || _networkOffline);
+      _signedOut ||
+      ((_auth?.isAuthenticated ?? false) && (_manualOffline || _networkOffline));
   bool get isManualOffline => _manualOffline;
   bool get isReconnecting => _isReconnecting;
   Set<String> get manualAbsorbAdds => _manualAbsorbAdds;
@@ -147,6 +167,20 @@ mixin _StateMixin on ChangeNotifier {
   List<String> get absorbingBookIds => _absorbingBookIds;
   Map<String, Map<String, dynamic>> get absorbingItemCache =>
       _absorbingItemCache;
+
+  /// The library an item belongs to, as far as this phone knows: the card
+  /// cache, then download metadata, then whatever is playing.
+  String? libraryIdOf(String itemId, {String? episodeId}) {
+    final key = episodeId != null ? '$itemId-$episodeId' : itemId;
+    final cached = _absorbingItemCache[key]?['libraryId'] as String? ??
+        _absorbingItemCache[itemId]?['libraryId'] as String?;
+    if (cached != null && cached.isNotEmpty) return cached;
+    final downloaded = DownloadService().getInfo(key).libraryId;
+    if (downloaded != null && downloaded.isNotEmpty) return downloaded;
+    final player = AudioPlayerService();
+    if (player.currentItemId == itemId) return player.currentLibraryId;
+    return null;
+  }
   String? get freshQueuedFrontKey => _freshQueuedFrontKey;
 
   Map<String, dynamic>? get selectedLibrary {
@@ -160,10 +194,31 @@ mixin _StateMixin on ChangeNotifier {
     }
   }
 
+  /// Whether this account can see any podcast library at all.
+  bool get hasPodcastLibrary => _libraries.any((l) =>
+      l is Map && (l['mediaType'] as String? ?? 'book') == 'podcast');
+
   bool get isPodcastLibrary {
     final lib = selectedLibrary;
     if (lib == null) return false;
     return (lib['mediaType'] as String? ?? 'book') == 'podcast';
+  }
+
+  /// Whether one item is a podcast, from the item itself. The selected
+  /// library is the wrong thing to ask when a list mixes types or was
+  /// reached from elsewhere: with the unified library a podcast playing
+  /// made a series list open its books as podcasts.
+  bool isPodcastItem(Map<String, dynamic>? item) {
+    final t = item?['mediaType'] as String?;
+    if (t != null) return t == 'podcast';
+    final media = item?['media'] as Map<String, dynamic>?;
+    if (media != null) {
+      if (media['episodes'] != null) return true;
+      if (media['numTracks'] != null || media['audioFiles'] != null) {
+        return false;
+      }
+    }
+    return isPodcastLibrary;
   }
 
   String get selectedMediaType {
@@ -276,7 +331,24 @@ mixin _StateMixin on ChangeNotifier {
   // watching the tick.
   void registerUpdatedAt(String id, int ts) {
     final cur = _itemUpdatedAt[id];
-    if (cur == null || ts > cur) _itemUpdatedAt[id] = ts;
+    if (cur == null || ts > cur) {
+      _itemUpdatedAt[id] = ts;
+      // The home screen widget shows the playing book's cover.
+      if (cur != null && AudioPlayerService().currentItemId == id) HomeWidgetService().republishToWatch();
+    }
+    if (DownloadService().isDownloaded(id)) unawaited(_refreshSavedCover(id, ts));
+  }
+
+  /// A downloaded book shows its saved cover in Android Auto, on the watch
+  /// and in the playback notification; this keeps that copy current when the
+  /// cover changes on the server.
+  Future<void> _refreshSavedCover(String id, int ts) async {
+    final api = _api;
+    if (api == null || AppPlatform.lacksDownloads) return;
+    if (!await DownloadService().refreshCoverIfStale(api, id, ts)) return;
+    AndroidAutoService.notifyItemUpdated(id, DateTime.now().millisecondsSinceEpoch);
+    AudioPlayerService().refreshArtwork(id);
+    HomeWidgetService().republishToWatch();
   }
   /// Per-item "last changed on the server" tick, bumped on every socket
   /// item_updated. Widgets watch this to re-fetch when an item changes (e.g. an
@@ -327,6 +399,17 @@ mixin _StateMixin on ChangeNotifier {
     return (null, null);
   }
 
+  /// Every series [item] is in, numbered or not.
+  static Set<String> _seriesIdsOf(Map<String, dynamic> item) {
+    final media = item['media'];
+    final metadata = media is Map ? media['metadata'] : null;
+    final raw = metadata is Map ? metadata['series'] : null;
+    return {
+      for (final s in raw is List ? raw : [raw])
+        if (s is Map && s['id'] is String) s['id'] as String,
+    };
+  }
+
   Map<String, dynamic>? _itemDataWithSeries(String itemId) {
     final cached = _absorbingItemCache[itemId];
     if (cached != null) {
@@ -371,14 +454,20 @@ mixin _StateMixin on ChangeNotifier {
     final isCompositeKey = itemId.length > 36;
     final apiItemId = isCompositeKey ? itemId.substring(0, 36) : itemId;
 
+    final online = _api != null && !isOffline;
+
+    // A local metadata override cover wins over the server cover so the
+    // chosen art shows everywhere (grid, absorbing card), not just the
+    // book sheet. Asked first: a book with no cover of its own is the one
+    // most likely to have been given one here.
+    final overrides = MetadataOverrideService();
+    final overrideCover =
+        online ? overrides.coverUrlFor(itemId) : overrides.coverFileFor(itemId);
+    if (overrideCover != null) return overrideCover;
+
     if (_itemsWithoutCover.contains(apiItemId)) return null;
 
-    if (_api != null && !isOffline) {
-      // A local metadata override cover wins over the server cover so the
-      // chosen art shows everywhere (grid, absorbing card), not just the
-      // book sheet.
-      final overrideCover = MetadataOverrideService().coverUrlFor(itemId);
-      if (overrideCover != null && overrideCover.isNotEmpty) return overrideCover;
+    if (online) {
       final ts = _itemUpdatedAt[apiItemId];
       return _api!.getCoverUrl(apiItemId, width: width, updatedAt: ts);
     }
@@ -387,6 +476,8 @@ mixin _StateMixin on ChangeNotifier {
     if (dl.localCoverPath != null) {
       return dl.localCoverPath;
     }
+    final kept = DownloadService().keptEbook(itemId);
+    if (kept?.localCoverPath != null) return kept!.localCoverPath;
 
     if (dl.status == DownloadStatus.none) {
       final match = DownloadService()

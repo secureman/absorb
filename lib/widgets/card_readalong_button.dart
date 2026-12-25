@@ -116,7 +116,7 @@ class _CardReadAlongButtonState extends State<CardReadAlongButton> {
                 ? l.readAlongReady
                 : st.failed
                     ? l.readAlongFailed
-                    : l.readAlongStartReadAlong;
+                    : 'Transcribe';
         final iconSize = widget.compact ? 13.0 : (widget.large ? 20.0 : 16.0);
         final fontSize = widget.compact ? 10.0 : (widget.large ? 13.0 : 11.0);
         final vPad = widget.compact ? 8.0 : (widget.large ? 14.0 : 10.0);

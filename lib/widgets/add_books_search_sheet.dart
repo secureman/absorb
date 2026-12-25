@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'adaptive_modal.dart';
+import 'expressive.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
+    show ImageRenderMethodForWeb;
 import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
@@ -9,6 +12,8 @@ import '../providers/library_provider.dart';
 import '../services/book_search_index.dart';
 import 'overlay_toast.dart';
 import 'stackable_sheet.dart';
+import '../utils/local_path.dart';
+import '../utils/haptics.dart';
 
 /// A stay-open search picker for bulk-adding books to a target (collection or
 /// playlist). Type to search the library, tap a result to add it (or tap an
@@ -32,15 +37,16 @@ class AddBooksSearchSheet extends StatefulWidget {
     required this.onRemove,
   });
 
-  static void show(
+  /// Completes when the sheet is closed.
+  static Future<void> show(
     BuildContext context, {
     required String title,
     required String libraryId,
     required Set<String> initialMemberIds,
     required Future<bool> Function(String libraryItemId) onAdd,
     required Future<bool> Function(String libraryItemId) onRemove,
-  }) {
-    showStackableSheet(
+  }) async {
+    await showStackableSheet<void>(
       context: context,
       showHandle: true,
       useSafeArea: true,
@@ -162,7 +168,7 @@ class _AddBooksSearchSheetState extends State<AddBooksSearchSheet> {
         _addedCount++;
       }
     });
-    HapticFeedback.selectionClick();
+    Haptics.selection();
 
     final ok = wasMember
         ? await widget.onRemove(itemId)
@@ -194,7 +200,7 @@ class _AddBooksSearchSheetState extends State<AddBooksSearchSheet> {
     final l = AppLocalizations.of(context)!;
 
     return Column(children: [
-      Padding(
+      SheetHeader(child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
         child: Row(children: [
           Expanded(
@@ -209,7 +215,7 @@ class _AddBooksSearchSheetState extends State<AddBooksSearchSheet> {
                 style: tt.labelMedium
                     ?.copyWith(color: cs.primary, fontWeight: FontWeight.w600)),
         ]),
-      ),
+      )),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: TextField(
@@ -249,7 +255,7 @@ class _AddBooksSearchSheetState extends State<AddBooksSearchSheet> {
 
   Widget _buildBody(ColorScheme cs, TextTheme tt, AppLocalizations l) {
     if (_isSearching && _results.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: AdaptiveSpinner());
     }
     if (!_hasSearched) {
       // Hardcoded English (l10n follow-up, matches other new-feature strings).
@@ -295,8 +301,8 @@ class _AddBooksSearchSheetState extends State<AddBooksSearchSheet> {
                 child: SizedBox(
                   width: 44,
                   height: 44,
-                  child: coverUrl != null && !coverUrl.startsWith('/')
-                      ? CachedNetworkImage(
+                  child: coverUrl != null && !isLocalFilePath(coverUrl)
+                      ? CachedNetworkImage(imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet, 
                           imageUrl: coverUrl,
                           fit: BoxFit.cover,
                           httpHeaders: lib.mediaHeaders,
@@ -333,7 +339,7 @@ class _AddBooksSearchSheetState extends State<AddBooksSearchSheet> {
                 child: isBusy
                     ? Padding(
                         padding: const EdgeInsets.all(7),
-                        child: CircularProgressIndicator(
+                        child: AdaptiveSpinner(
                             strokeWidth: 2, color: cs.primary),
                       )
                     : Icon(

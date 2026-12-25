@@ -1,17 +1,26 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
+import 'expressive.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
+    show ImageRenderMethodForWeb;
+import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../l10n/app_localizations.dart';
+import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
 import '../services/player_settings.dart';
 import '../services/rmab_service.dart';
 import '../services/scoped_prefs.dart';
 import '../services/upcoming_releases_service.dart';
+import '../utils/app_platform.dart';
+import '../utils/series_number_match.dart';
+import 'adaptive_modal.dart';
+import 'audible_book_request.dart';
 import 'overlay_toast.dart';
 import 'rmab_book_detail_sheet.dart';
 import 'rmab_config_sheet.dart' show kRmabBaseUrlKey, kRmabApiTokenKey;
 import 'stackable_sheet.dart';
+import 'tints.dart';
 
 /// Show a bottom sheet with Audible series discovery results.
 /// Shows missing books and upcoming releases for a series.
@@ -20,15 +29,18 @@ void showAudibleSeriesSheet(BuildContext context, {
   required String seriesAsin,
   required Set<String> ownedTitles,
   required Set<String> ownedAsins,
+  SeriesNumberOwnership? ownedNumbers,
 }) {
   showStackableSheet(
     context: context,
+    card: true,
     showHandle: true,
     builder: (ctx, scrollController) => AudibleSeriesSheet(
       seriesName: seriesName,
       seriesAsin: seriesAsin,
       ownedTitles: ownedTitles,
       ownedAsins: ownedAsins,
+      ownedNumbers: ownedNumbers,
       scrollController: scrollController,
     ),
   );
@@ -39,6 +51,9 @@ class AudibleSeriesSheet extends StatefulWidget {
   final String seriesAsin;
   final Set<String> ownedTitles;
   final Set<String> ownedAsins;
+  /// The series' library books by number, for owning an entry whose title
+  /// and ASIN don't match (another edition, or no ASINs from the server).
+  final SeriesNumberOwnership? ownedNumbers;
   final ScrollController scrollController;
 
   const AudibleSeriesSheet({
@@ -47,6 +62,7 @@ class AudibleSeriesSheet extends StatefulWidget {
     required this.seriesAsin,
     required this.ownedTitles,
     required this.ownedAsins,
+    this.ownedNumbers,
     required this.scrollController,
   });
 
@@ -61,6 +77,10 @@ class _AudibleSeriesSheetState extends State<AudibleSeriesSheet> {
   int _filter = 0; // 0 = missing, 1 = upcoming, 2 = all
   late String _region;
   bool _rmabConfigured = false;
+  bool _serverRequests = false;
+  final Set<String> _selected = {};
+  bool get _selecting => _selected.isNotEmpty;
+  bool _bulkBusy = false;
 
   @override
   void initState() {
@@ -68,6 +88,12 @@ class _AudibleSeriesSheetState extends State<AudibleSeriesSheet> {
     _region = ApiService.debugRegion;
     _loadRegionAndFetch();
     _loadRmabConfigured();
+    _loadServerRequests();
+  }
+
+  Future<void> _loadServerRequests() async {
+    final ok = await canRequestAudibleBooks(context.read<AuthProvider>().apiService);
+    if (mounted && ok) setState(() => _serverRequests = true);
   }
 
   Future<void> _loadRmabConfigured() async {
@@ -116,18 +142,7 @@ class _AudibleSeriesSheetState extends State<AudibleSeriesSheet> {
     }
   }
 
-  static final _parenthetical = RegExp(r'\s*\([^)]*\)\s*');
-  static final _nonAlphaNum = RegExp(r'[^a-z0-9 ]');
-  static final _multiSpace = RegExp(r'\s+');
-
-  String _normalizeTitle(String title) {
-    return title
-        .toLowerCase()
-        .replaceAll(_parenthetical, ' ')
-        .replaceAll(_nonAlphaNum, ' ')
-        .replaceAll(_multiSpace, ' ')
-        .trim();
-  }
+  String _normalizeTitle(String title) => normalizeSeriesTitle(title);
 
   bool _isOwned(Map<String, dynamic> book) {
     final asin = book['asin'] as String? ?? '';
@@ -153,7 +168,7 @@ class _AudibleSeriesSheetState extends State<AudibleSeriesSheet> {
         return true;
       }
     }
-    return false;
+    return widget.ownedNumbers?.owns(book, _allBooks) ?? false;
   }
 
   bool _isUpcoming(Map<String, dynamic> book) {
@@ -174,9 +189,9 @@ class _AudibleSeriesSheetState extends State<AudibleSeriesSheet> {
   }) {
     final l = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
-    // Surface the RMAB Request action only for missing-but-released books,
-    // and only when the user has RMAB configured.
-    final showRequest = _rmabConfigured && !owned && !upcoming;
+    // Request only missing-but-released books, from BookOrbit when this
+    // account can ask it, otherwise from ReadMeABook when that's set up.
+    final showRequest = (_serverRequests || _rmabConfigured) && !owned && !upcoming;
     // Let upcoming or recently-released books be pushed onto the upcoming page
     // without rescanning the whole library.
     final canAddToUpcoming = upcoming || _isRecent(book);
@@ -185,32 +200,37 @@ class _AudibleSeriesSheetState extends State<AudibleSeriesSheet> {
       book: book,
       seriesName: widget.seriesName,
       region: _region,
-      extraActions: [
+      extraActions: (menu) => [
         if (canAddToUpcoming)
           ListTile(
             leading: Icon(Icons.event_available_rounded,
-                color: cs.primary, size: 22),
+                color: cs.onSurfaceVariant, size: 22),
             title: Text(l.audibleSeriesAddToUpcoming,
                 style: const TextStyle(
                     fontSize: 14, fontWeight: FontWeight.w500)),
             dense: true,
             visualDensity: VisualDensity.compact,
             onTap: () {
-              Navigator.pop(context);
+              Navigator.pop(menu);
               _addToUpcoming(book, owned: owned);
             },
           ),
         if (showRequest)
           ListTile(
             leading: Icon(Icons.menu_book_rounded,
-                color: cs.primary, size: 22),
-            title: Text(l.rmabRequestCta,
+                color: cs.onSurfaceVariant, size: 22),
+            title: Text(_serverRequests ? l.breqRequest : l.rmabRequestCta,
                 style: const TextStyle(
                     fontSize: 14, fontWeight: FontWeight.w500)),
             dense: true,
             visualDensity: VisualDensity.compact,
             onTap: () {
-              Navigator.pop(context);
+              Navigator.pop(menu);
+              final api = context.read<AuthProvider>().apiService;
+              if (_serverRequests && api != null) {
+                requestAudibleBooks(context, api, [(book: book, seriesName: widget.seriesName)]);
+                return;
+              }
               final asin = book['asin'] as String? ?? '';
               final title = book['title'] as String? ?? '';
               debugPrint(
@@ -239,6 +259,118 @@ class _AudibleSeriesSheetState extends State<AudibleSeriesSheet> {
       context,
       added ? l.audibleSeriesAddedToUpcoming : l.audibleSeriesAlreadyInUpcoming,
       icon: added ? Icons.event_available_rounded : Icons.info_outline_rounded,
+    );
+  }
+
+  /// A selection only covers what is on screen, so switching views drops it.
+  void _setFilter(int filter) {
+    if (_bulkBusy) return;
+    setState(() {
+      _filter = filter;
+      _selected.clear();
+    });
+  }
+
+  void _toggleSelected(String asin) {
+    if (asin.isEmpty || _bulkBusy) return;
+    setState(() {
+      if (!_selected.remove(asin)) _selected.add(asin);
+    });
+  }
+
+  List<Map<String, dynamic>> get _selectedBooks =>
+      [for (final b in _allBooks) if (_selected.contains(b['asin'])) b];
+
+  /// Selected books that can be asked for: out, and not in the library.
+  List<Map<String, dynamic>> get _requestable =>
+      [for (final b in _selectedBooks) if (!_isOwned(b) && !_isUpcoming(b)) b];
+
+  /// Selected books the upcoming page takes: not out yet, or just out.
+  List<Map<String, dynamic>> get _addable =>
+      [for (final b in _selectedBooks) if (_isUpcoming(b) || _isRecent(b)) b];
+
+  Future<void> _bulkRequest() async {
+    final books = _requestable;
+    if (books.isEmpty) return;
+    final api = context.read<AuthProvider>().apiService;
+    setState(() => _bulkBusy = true);
+    final done = _serverRequests && api != null
+        ? await requestAudibleBooks(context, api, [for (final b in books) (book: b, seriesName: widget.seriesName)])
+        : await requestAudibleBooksFromRmab(context, books);
+    if (!mounted) return;
+    setState(() {
+      _bulkBusy = false;
+      if (done) _selected.clear();
+    });
+  }
+
+  Future<void> _bulkAddToUpcoming() async {
+    final l = AppLocalizations.of(context)!;
+    final books = _addable;
+    if (books.isEmpty) return;
+    setState(() => _bulkBusy = true);
+    var added = 0;
+    for (final b in books) {
+      final ok = await UpcomingReleasesService().addBook(
+        b,
+        seriesName: widget.seriesName,
+        audibleAsin: widget.seriesAsin,
+        region: _region,
+        owned: _isOwned(b),
+      );
+      if (ok) added++;
+    }
+    if (!mounted) return;
+    setState(() {
+      _bulkBusy = false;
+      _selected.clear();
+    });
+    showOverlayToast(
+      context,
+      added > 0 ? l.audibleSeriesBulkAdded(added) : l.audibleSeriesAlreadyInUpcoming,
+      icon: added > 0 ? Icons.event_available_rounded : Icons.info_outline_rounded,
+    );
+  }
+
+  Widget _selectionBar(ColorScheme cs, TextTheme tt, AppLocalizations l) {
+    final canRequest = _serverRequests || _rmabConfigured;
+    return Container(
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHigh,
+        border: Border(top: BorderSide(color: cs.onSurface.withValues(alpha: 0.08))),
+      ),
+      padding: EdgeInsets.fromLTRB(16, 6, 4, 6 + MediaQuery.of(context).viewPadding.bottom),
+      child: Row(children: [
+        Text(l.upcomingReleasesSelectedCount(_selected.length),
+            style: tt.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
+        Expanded(
+          child: _bulkBusy
+              ? const Align(
+                  alignment: Alignment.centerRight,
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 12),
+                    child: SizedBox(width: 18, height: 18, child: AdaptiveSpinner(strokeWidth: 2)),
+                  ),
+                )
+              : Wrap(alignment: WrapAlignment.end, children: [
+                  if (canRequest)
+                    TextButton.icon(
+                      onPressed: _requestable.isEmpty ? null : _bulkRequest,
+                      icon: const Icon(Icons.menu_book_rounded, size: 18),
+                      label: Text(l.upcomingReleasesBulkRequest),
+                    ),
+                  TextButton.icon(
+                    onPressed: _addable.isEmpty ? null : _bulkAddToUpcoming,
+                    icon: const Icon(Icons.event_available_rounded, size: 18),
+                    label: Text(l.audibleSeriesBulkAddUpcoming),
+                  ),
+                ]),
+        ),
+        IconButton(
+          icon: Icon(Icons.close_rounded, color: cs.onSurfaceVariant),
+          onPressed: _bulkBusy ? null : () => setState(() => _selected.clear()),
+        ),
+      ]),
     );
   }
 
@@ -289,6 +421,7 @@ class _AudibleSeriesSheetState extends State<AudibleSeriesSheet> {
 
     return ClipRect(child: Column(
       children: [
+        if (ModalSurface.isDesktopOf(context)) const SizedBox(height: 16),
         // Header
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -296,7 +429,7 @@ class _AudibleSeriesSheetState extends State<AudibleSeriesSheet> {
             const SizedBox(width: 48),
             Expanded(
               child: Column(children: [
-                Icon(Icons.travel_explore_rounded, size: 20, color: cs.primary),
+                Icon(Icons.travel_explore_rounded, size: 20, color: cs.onSurfaceVariant),
                 const SizedBox(height: 4),
                 Text(widget.seriesName,
                   maxLines: 2, overflow: TextOverflow.ellipsis,
@@ -336,13 +469,13 @@ class _AudibleSeriesSheetState extends State<AudibleSeriesSheet> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(children: [
-              _filterChip(cs, l.audibleSeriesFilterMissing(missingCount), _filter == 0, () => setState(() => _filter = 0)),
+              _filterChip(cs, l.audibleSeriesFilterMissing(missingCount), _filter == 0, () => _setFilter(0)),
               const SizedBox(width: 8),
               if (upcomingCount > 0) ...[
-                _filterChip(cs, l.audibleSeriesFilterUpcoming(upcomingCount), _filter == 1, () => setState(() => _filter = 1)),
+                _filterChip(cs, l.audibleSeriesFilterUpcoming(upcomingCount), _filter == 1, () => _setFilter(1)),
                 const SizedBox(width: 8),
               ],
-              _filterChip(cs, l.audibleSeriesFilterAll(_allBooks.length), _filter == 2, () => setState(() => _filter = 2)),
+              _filterChip(cs, l.audibleSeriesFilterAll(_allBooks.length), _filter == 2, () => _setFilter(2)),
             ]),
           ),
         const SizedBox(height: 8),
@@ -351,7 +484,7 @@ class _AudibleSeriesSheetState extends State<AudibleSeriesSheet> {
         if (_isLoading)
           Expanded(child: ListView(controller: widget.scrollController, children: [
             const SizedBox(height: 80),
-            const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+            const Center(child: AdaptiveSpinner(strokeWidth: 2)),
             const SizedBox(height: 12),
             Center(child: Text(l.audibleSeriesSearching, style: tt.bodySmall?.copyWith(color: cs.onSurface.withValues(alpha: 0.4)))),
           ]))
@@ -365,7 +498,7 @@ class _AudibleSeriesSheetState extends State<AudibleSeriesSheet> {
             const SizedBox(height: 80),
             Icon(
               _filter == 1 ? Icons.event_available_rounded : Icons.check_circle_outline_rounded,
-              size: 48, color: cs.primary.withValues(alpha: 0.5)),
+              size: 48, color: cs.onSurfaceVariant.withValues(alpha: 0.5)),
             const SizedBox(height: 12),
             Center(child: Text(
               _filter == 0 ? l.audibleSeriesCompleteSeries
@@ -377,11 +510,13 @@ class _AudibleSeriesSheetState extends State<AudibleSeriesSheet> {
           Expanded(
             child: ListView.builder(
               controller: widget.scrollController,
-              padding: EdgeInsets.fromLTRB(16, 0, 16, 24 + MediaQuery.of(context).viewPadding.bottom),
+              padding: EdgeInsets.fromLTRB(
+                  16, 0, 16, _selecting ? 12 : 24 + MediaQuery.of(context).viewPadding.bottom),
               itemCount: displayBooks.length,
               itemBuilder: (context, index) => _buildBookCard(cs, tt, l, displayBooks[index]),
             ),
           ),
+        if (_selecting) _selectionBar(cs, tt, l),
       ],
     ));
   }
@@ -392,7 +527,7 @@ class _AudibleSeriesSheetState extends State<AudibleSeriesSheet> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: selected ? cs.primary.withValues(alpha: 0.15) : cs.onSurface.withValues(alpha: 0.06),
+          color: selected ? cs.primary.withValues(alpha: Tints.soft) : cs.onSurface.withValues(alpha: 0.06),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: selected ? cs.primary.withValues(alpha: 0.3) : cs.onSurface.withValues(alpha: 0.1)),
         ),
@@ -417,11 +552,14 @@ class _AudibleSeriesSheetState extends State<AudibleSeriesSheet> {
     final isAbridged = bookFormat.contains('abridg');
     final owned = _isOwned(book);
     final upcoming = _isUpcoming(book);
+    final asin = book['asin'] as String? ?? '';
+    final selected = _selected.contains(asin);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: GestureDetector(
-        onTap: () => _openBookMenu(book, owned: owned, upcoming: upcoming),
+        onTap: () => _selecting ? _toggleSelected(asin) : _openBookMenu(book, owned: owned, upcoming: upcoming),
+        onLongPress: () => _toggleSelected(asin),
         child: Card(
         elevation: 0,
         color: upcoming
@@ -429,7 +567,10 @@ class _AudibleSeriesSheetState extends State<AudibleSeriesSheet> {
             : owned
                 ? cs.surfaceContainerHigh.withValues(alpha: 0.5)
                 : cs.surfaceContainerHigh,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: selected ? BorderSide(color: cs.primary, width: 1.5) : BorderSide.none,
+        ),
         clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 100),
@@ -443,7 +584,7 @@ class _AudibleSeriesSheetState extends State<AudibleSeriesSheet> {
                 child: Stack(children: [
                   Positioned.fill(
                     child: coverUrl.isNotEmpty
-                        ? CachedNetworkImage(
+                        ? CachedNetworkImage(imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet, 
                             imageUrl: coverUrl, fit: BoxFit.cover,
                             placeholder: (_, __) => _placeholder(cs),
                             errorWidget: (_, __, ___) => _placeholder(cs))
@@ -561,13 +702,14 @@ Future<String?> showAudibleRegionPicker(BuildContext context, {required String c
   final cs = Theme.of(context).colorScheme;
   final tt = Theme.of(context).textTheme;
   final l = AppLocalizations.of(context)!;
-  return showModalBottomSheet<String>(
+  return showAdaptiveActionMenu<String>(
     context: context,
     backgroundColor: Theme.of(context).bottomSheetTheme.backgroundColor,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
     isScrollControlled: true,
+    desktopScrollWrap: false,
     constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.6),
     builder: (ctx) => SafeArea(
       child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -590,7 +732,7 @@ Future<String?> showAudibleRegionPicker(BuildContext context, {required String c
                 onTap: () => Navigator.pop(ctx, e.key),
                 child: Container(height: 40,
                   decoration: BoxDecoration(
-                    color: e.key == currentRegion ? cs.primary.withValues(alpha: 0.15) : cs.onSurface.withValues(alpha: 0.06),
+                    color: e.key == currentRegion ? cs.primary.withValues(alpha: Tints.soft) : cs.onSurface.withValues(alpha: 0.06),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: e.key == currentRegion ? cs.primary.withValues(alpha: 0.3) : cs.onSurface.withValues(alpha: 0.1)),
                   ),
@@ -611,7 +753,8 @@ void showAudibleBookMenu(BuildContext context, {
   required Map<String, dynamic> book,
   required String seriesName,
   required String region,
-  List<Widget> extraActions = const [],
+  // Built inside the menu with its context, so each one can close it.
+  List<Widget> Function(BuildContext menu)? extraActions,
 }) {
   final cs = Theme.of(context).colorScheme;
   final tt = Theme.of(context).textTheme;
@@ -624,7 +767,7 @@ void showAudibleBookMenu(BuildContext context, {
   final isFutureRelease =
       releaseDateTime != null && releaseDateTime.isAfter(DateTime.now());
 
-  showModalBottomSheet(
+  showAdaptiveActionMenu(
     context: context,
     backgroundColor: Theme.of(context).bottomSheetTheme.backgroundColor,
     shape: const RoundedRectangleBorder(
@@ -643,12 +786,12 @@ void showAudibleBookMenu(BuildContext context, {
           Padding(
             padding: const EdgeInsets.only(top: 2),
             child: Text(_formatBookDate(releaseDate),
-              style: tt.bodySmall?.copyWith(color: cs.primary, fontWeight: FontWeight.w600)),
+              style: tt.bodySmall?.copyWith(color: cs.onSurface, fontWeight: FontWeight.w600)),
           ),
         const SizedBox(height: 12),
         if (asin.isNotEmpty)
           ListTile(
-            leading: Icon(Icons.open_in_new_rounded, color: cs.primary, size: 22),
+            leading: Icon(Icons.open_in_new_rounded, color: cs.onSurfaceVariant, size: 22),
             title: Text(l.audibleSeriesOpenOnAudible, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
             dense: true, visualDensity: VisualDensity.compact,
             onTap: () {
@@ -658,7 +801,7 @@ void showAudibleBookMenu(BuildContext context, {
           ),
         if (isFutureRelease)
           ListTile(
-            leading: Icon(Icons.calendar_month_rounded, color: cs.primary, size: 22),
+            leading: Icon(Icons.calendar_month_rounded, color: cs.onSurfaceVariant, size: 22),
             title: Text(l.audibleSeriesAddToCalendar, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
             dense: true, visualDensity: VisualDensity.compact,
             onTap: () {
@@ -666,7 +809,7 @@ void showAudibleBookMenu(BuildContext context, {
               _addToCalendar(context, title, seriesName, releaseDate);
             },
           ),
-        ...extraActions,
+        ...?extraActions?.call(ctx),
         const SizedBox(height: 8),
       ]),
     ),
@@ -708,7 +851,7 @@ Future<void> _addToCalendar(BuildContext context, String title, String seriesNam
   final eventTitle = '$title - $seriesName';
   final description = l.audibleSeriesCalendarDescription(seriesName);
 
-  if (Platform.isAndroid) {
+  if (AppPlatform.isAndroid) {
     final begin = DateTime(date.year, date.month, date.day).millisecondsSinceEpoch;
     final end = DateTime(date.year, date.month, date.day, 23, 59).millisecondsSinceEpoch;
     final uri = Uri.parse(

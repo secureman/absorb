@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import '../widgets/expressive.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../l10n/app_localizations.dart';
 import '../services/player_settings.dart';
 import '../services/transcription_service.dart';
+import '../services/sync_point_store.dart';
+import '../services/transcript_line_store.dart';
 import '../widgets/overlay_toast.dart';
 
 /// Advanced > Bookmark transcription settings: opt-in toggle and on-device
@@ -20,9 +23,11 @@ class _TranscriptionSettingsScreenState
     extends State<TranscriptionSettingsScreen> {
   bool _loaded = false;
   bool _enabled = false;
+  bool _syncReadingListening = false;
   final Map<TranscriptionModelSize, bool> _downloaded = {};
   TranscriptionModelSize? _downloading;
   double _progress = 0;
+  int _transcriptCacheBytes = 0;
 
   @override
   void initState() {
@@ -32,10 +37,42 @@ class _TranscriptionSettingsScreenState
 
   Future<void> _load() async {
     _enabled = await PlayerSettings.getTranscriptionEnabled();
+    _syncReadingListening = await PlayerSettings.getSyncReadingListening();
     for (final s in TranscriptionModelSize.values) {
       _downloaded[s] = await TranscriptionService.instance.isModelDownloaded(s);
     }
+    _transcriptCacheBytes = await TranscriptLineStore.instance.cacheBytes();
     if (mounted) setState(() => _loaded = true);
+  }
+
+  String _fmtBytes(int b) => b >= 1024 * 1024
+      ? '${(b / (1024 * 1024)).toStringAsFixed(1)} MB'
+      : '${(b / 1024).ceil()} KB';
+
+  Future<void> _clearTranscriptCache() async {
+    final l = AppLocalizations.of(context)!;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l.lyricsClearCache),
+        content: Text(l.lyricsClearCacheConfirm),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(l.cancel)),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(l.clearCache)),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await TranscriptLineStore.instance.clearAll();
+    await SyncPointStore.instance.clearAll();
+    if (!mounted) return;
+    setState(() => _transcriptCacheBytes = 0);
+    showOverlayToast(context, l.lyricsCacheCleared,
+        icon: Icons.delete_outline_rounded);
   }
 
   Future<void> _setEnabled(bool v) async {
@@ -93,7 +130,7 @@ class _TranscriptionSettingsScreenState
         title: Text(l.transcriptionTitle),
       ),
       body: !_loaded
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: AdaptiveSpinner())
           : ListView(
               children: [
                 SwitchListTile(
@@ -117,7 +154,7 @@ class _TranscriptionSettingsScreenState
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Icon(Icons.lock_outline_rounded, size: 18, color: cs.primary),
+                            Icon(Icons.lock_outline_rounded, size: 18, color: cs.onSurfaceVariant),
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
@@ -132,7 +169,7 @@ class _TranscriptionSettingsScreenState
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Icon(Icons.record_voice_over_rounded, size: 18, color: cs.primary),
+                            Icon(Icons.record_voice_over_rounded, size: 18, color: cs.onSurfaceVariant),
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
@@ -168,7 +205,7 @@ class _TranscriptionSettingsScreenState
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
                   child: Text(l.transcriptionModelSection,
-                      style: tt.titleSmall?.copyWith(color: cs.primary)),
+                      style: tt.titleSmall?.copyWith(color: cs.onSurfaceVariant)),
                 ),
                 _modelTile(
                   size: TranscriptionModelSize.tiny,
@@ -202,10 +239,66 @@ class _TranscriptionSettingsScreenState
                         ?.copyWith(color: cs.onSurfaceVariant, height: 1.35),
                   ),
                 ),
+                const Divider(height: 24),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                  child: Text(l.lyricsDisplaySection,
+                      style: tt.titleSmall?.copyWith(color: cs.onSurfaceVariant)),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: cs.surfaceContainerHigh,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.battery_alert_rounded, size: 18, color: cs.onSurfaceVariant),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            l.lyricsBatteryInfo,
+                            style: tt.bodySmall
+                                ?.copyWith(color: cs.onSurfaceVariant, height: 1.4),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                SwitchListTile(
+                  title: Text(l.syncReadingListening),
+                  subtitle: Text(l.syncReadingListeningHint,
+                      style: tt.bodySmall
+                          ?.copyWith(color: cs.onSurfaceVariant, height: 1.35)),
+                  value: _syncReadingListening,
+                  onChanged: (v) async {
+                    setState(() => _syncReadingListening = v);
+                    await PlayerSettings.setSyncReadingListening(v);
+                  },
+                ),
+                ListTile(
+                  title: Text(l.lyricsClearCache),
+                  subtitle: Text(
+                      l.lyricsClearCacheHint(_fmtBytes(_transcriptCacheBytes)),
+                      style: tt.bodySmall
+                          ?.copyWith(color: cs.onSurfaceVariant, height: 1.35)),
+                  trailing: TextButton.icon(
+                    icon: const Icon(Icons.delete_sweep_outlined, size: 18),
+                    label: Text(l.clearCache),
+                    onPressed: _transcriptCacheBytes > 0
+                        ? _clearTranscriptCache
+                        : null,
+                  ),
+                ),
               ],
             ),
     );
   }
+
 
   Widget _modelTile({
     required TranscriptionModelSize size,

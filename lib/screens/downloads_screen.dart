@@ -1,13 +1,26 @@
+import 'dart:convert';
+import '../widgets/expressive.dart';
 import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
+    show ImageRenderMethodForWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../providers/auth_provider.dart';
 import '../providers/library_provider.dart';
 import '../services/audio_player_service.dart';
+import '../services/download_cleanup.dart';
 import '../services/download_service.dart';
+import '../services/ebook_cache.dart';
+import '../services/metadata_override_service.dart';
+import '../widgets/ebook_router.dart';
+import '../services/wording.dart';
 import '../widgets/absorb_page_header.dart';
+import '../widgets/card_buttons.dart' show showErrorToast;
+import 'app_shell.dart';
 import '../widgets/overlay_toast.dart';
 import '../l10n/app_localizations.dart';
+import '../utils/local_path.dart';
 
 class DownloadsScreen extends StatefulWidget {
   const DownloadsScreen({super.key});
@@ -19,6 +32,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
   bool _loading = true;
   List<DownloadInfo> _items = [];
   Map<String, int> _fileSizes = {};
+  Map<String, DateTime?> _lastUsed = {};
   bool _selecting = false;
   final Set<String> _selected = {};
   bool _mergeLibraries = false;
@@ -36,14 +50,99 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
       sizes[item.itemId] = DownloadService().getItemFileSize(item.itemId);
     }
     final merge = await PlayerSettings.getMergeAbsorbingLibraries();
-    if (mounted) {
-      setState(() {
-        _items = items;
-        _fileSizes = sizes;
-        _mergeLibraries = merge;
-        _loading = false;
-      });
+    if (!mounted) return;
+    setState(() {
+      _items = items;
+      _fileSizes = sizes;
+      _mergeLibraries = merge;
+      _loading = false;
+    });
+    await _loadCleanupFacts([...items, ...DownloadService().keptEbooks]);
+  }
+
+  /// Sizes for books in a custom folder and when each download was last used,
+  /// filled in after the list is up since they mean reading every file's date.
+  Future<void> _loadCleanupFacts(List<DownloadInfo> items) async {
+    final lib = context.read<LibraryProvider>();
+    final sizes = <String, int>{};
+    final used = <String, DateTime?>{};
+    for (final info in items) {
+      final id = info.itemId;
+      if ((_fileSizes[id] ?? 0) == 0) {
+        final on = await DownloadService().onPhone(id);
+        sizes[id] = (on.audioBytes ?? 0) + (on.ebookBytes ?? 0);
+      }
+      final progress = id.length > 36
+          ? lib.getEpisodeProgressData(id.substring(0, 36), id.substring(37))
+          : lib.getProgressData(id);
+      used[id] = await DownloadCleanup.lastUsed(info,
+          progressUpdatedMs: (progress?['lastUpdate'] as num?)?.toInt());
     }
+    if (!mounted) return;
+    setState(() {
+      _fileSizes = {..._fileSizes, ...sizes};
+      _lastUsed = used;
+    });
+  }
+
+  Map<CleanupPick, Set<String>> _cleanupPicks() {
+    final lib = context.read<LibraryProvider>();
+    final player = AudioPlayerService();
+    final episode = player.currentEpisodeId;
+    return DownloadCleanup.picks(
+      items: _visibleCompleted().map((d) => d.itemId),
+      isFinished: lib.isItemFinishedByKey,
+      lastUsed: (id) => _lastUsed[id],
+      bytes: (id) => _fileSizes[id] ?? 0,
+      now: DateTime.now(),
+      playing: episode == null ? player.currentItemId : '${player.currentItemId}-$episode',
+    );
+  }
+
+  int _bytesOf(Iterable<String> ids) => ids.fold(0, (sum, id) => sum + (_fileSizes[id] ?? 0));
+
+  void _togglePick(Set<String> ids, bool on) {
+    setState(() {
+      on ? _selected.addAll(ids) : _selected.removeAll(ids);
+      _selecting = _selected.isNotEmpty;
+    });
+  }
+
+  Widget _cleanupRow(ColorScheme cs, TextTheme tt, AppLocalizations l) {
+    final picks = _cleanupPicks();
+    if (picks.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 4),
+            child: Text(l.downloadsFreeUpSpace,
+                style: tt.labelMedium
+                    ?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
+          ),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final MapEntry(key: pick, value: ids) in picks.entries)
+                FilterChip(
+                  label: Text([
+                    switch (pick) {
+                      CleanupPick.finished => l.downloadsPickFinished,
+                      CleanupPick.unopened => l.downloadsPickUnopened,
+                      CleanupPick.large => l.downloadsPickLarge,
+                    },
+                    if (_bytesOf(ids) > 0) _formatBytes(_bytesOf(ids)),
+                  ].join(' · ')),
+                  selected: ids.every(_selected.contains),
+                  onSelected: (on) => _togglePick(ids, on),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   void _toggleSelect(String itemId) {
@@ -71,16 +170,19 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
     });
   }
 
-  /// The completed downloads currently visible, honoring the same library
-  /// filter as the list - select-all must never grab hidden items or a bulk
-  /// delete would remove downloads the user can't see.
+  /// The completed downloads and kept ebooks currently visible, honoring the
+  /// same library filter as the list - select-all must never grab hidden
+  /// items or a bulk delete would remove downloads the user can't see.
   List<DownloadInfo> _visibleCompleted() {
     final lib = context.read<LibraryProvider>();
     final activeLibId = lib.selectedLibraryId;
     final shouldFilter = !lib.isOffline && !_mergeLibraries && activeLibId != null;
-    final completed = DownloadService().downloadedItems;
-    if (!shouldFilter) return completed;
-    return completed
+    final ds = DownloadService();
+    final completed = ds.downloadedItems;
+    final downloadedIds = completed.map((d) => d.itemId).toSet();
+    final all = [...completed, ...ds.keptEbooks.where((e) => !downloadedIds.contains(e.itemId))];
+    if (!shouldFilter) return all;
+    return all
         .where((d) => d.libraryId == null || d.libraryId == activeLibId)
         .toList();
   }
@@ -121,8 +223,14 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
 
     if (confirmed != true || !mounted) return;
 
+    final ds = DownloadService();
+    final downloadedIds = ds.downloadedItems.map((d) => d.itemId).toSet();
     for (final itemId in _selected.toList()) {
-      await DownloadService().deleteDownload(itemId, byUser: true);
+      if (downloadedIds.contains(itemId)) {
+        await ds.deleteDownload(itemId, byUser: true);
+      } else {
+        await ds.deleteKeptEbook(itemId);
+      }
     }
 
     _exitSelection();
@@ -163,6 +271,98 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
     }
   }
 
+  Future<void> _openEbook(DownloadInfo info) async {
+    final l = AppLocalizations.of(context)!;
+    final ebookFile = await cachedEbookFileFor(info.itemId);
+    if (!mounted) return;
+    if (ebookFile == null) {
+      showOverlayToast(context, l.findInEbookNoEbook,
+          icon: Icons.menu_book_outlined);
+      return;
+    }
+    await openEbookReader(
+      context,
+      itemId: info.itemId,
+      title: info.title ?? '',
+      ebookFile: ebookFile,
+    );
+  }
+
+  Future<void> _deleteEbook(DownloadInfo info) async {
+    final l = AppLocalizations.of(context)!;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.delete_outline_rounded),
+        title: Text(l.downloadsDeleteCount(1)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l.delete),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await DownloadService().deleteKeptEbook(info.itemId);
+    await _load();
+    if (mounted) {
+      showOverlayToast(context, l.downloadsRemovedTitle(info.title ?? ''),
+          icon: Icons.delete_outline_rounded);
+    }
+  }
+
+  /// Plays straight from the download record, so it works offline and from
+  /// any library - the one way to reach a downloaded podcast when the app
+  /// started offline stuck in a book library.
+  Future<void> _play(DownloadInfo info) async {
+    final api = context.read<AuthProvider>().apiService;
+    if (api == null || info.localPaths.isEmpty) return;
+    debugPrint(
+        '[Downloads] Play ${info.itemId} from the downloads list (library=${info.libraryId})');
+    final isEpisode = info.itemId.length > 36;
+    final itemId = isEpisode ? info.itemId.substring(0, 36) : info.itemId;
+    final episodeId = isEpisode ? info.itemId.substring(37) : null;
+    double duration = 0;
+    List<dynamic> chapters = const [];
+    final sessionJson = info.sessionData;
+    if (sessionJson != null) {
+      try {
+        final session = jsonDecode(sessionJson) as Map<String, dynamic>;
+        duration = (session['duration'] as num?)?.toDouble() ?? 0;
+        chapters = session['chapters'] as List<dynamic>? ?? const [];
+      } catch (_) {}
+    }
+    final title = info.title ?? '';
+    // Episode downloads store the episode as the title and the show as the
+    // author, which is what playItem wants for an episode.
+    final error = await AudioPlayerService().playItem(
+      api: api,
+      itemId: itemId,
+      title: title,
+      author: info.author ?? '',
+      coverUrl: api.getCoverUrl(itemId),
+      totalDuration: duration,
+      chapters: isEpisode ? const [] : chapters,
+      episodeId: episodeId,
+      episodeTitle: isEpisode ? title : null,
+      libraryId: info.libraryId,
+      fromUi: true,
+    );
+    if (!mounted) return;
+    if (error != null) {
+      showErrorToast(context, error);
+      return;
+    }
+    context.read<LibraryProvider>().addToAbsorbing(info.itemId);
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    AppShell.goToAbsorbingGlobal();
+  }
+
   static String _formatBytes(int bytes) {
     if (bytes < 1024) return '$bytes B';
     if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
@@ -181,7 +381,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: _loading
-            ? const Center(child: CircularProgressIndicator())
+            ? const Center(child: AdaptiveSpinner())
             : Column(
                 children: [
                   // Header
@@ -221,7 +421,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                           onPressed: _exitSelection,
                         ),
                       ] else ...[
-                        if (_items.isNotEmpty)
+                        if (_items.isNotEmpty || _visibleCompleted().isNotEmpty)
                           IconButton(
                             icon: Icon(Icons.checklist_rounded,
                                 color: cs.onSurfaceVariant),
@@ -257,7 +457,14 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                         final active = filterByLibrary(ds.activeDownloads);
                         final queued = filterByLibrary(ds.queuedDownloads);
                         final completed = filterByLibrary(ds.downloadedItems);
-                        final hasAny = active.isNotEmpty || queued.isNotEmpty || completed.isNotEmpty;
+                        final downloadedIds = completed.map((d) => d.itemId).toSet();
+                        final ebooks = filterByLibrary(ds.keptEbooks)
+                            .where((e) => !downloadedIds.contains(e.itemId))
+                            .toList();
+                        final hasAny = active.isNotEmpty ||
+                            queued.isNotEmpty ||
+                            completed.isNotEmpty ||
+                            ebooks.isNotEmpty;
 
                         if (!hasAny) {
                           return Center(
@@ -286,7 +493,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                                 padding: const EdgeInsets.only(left: 4, bottom: 8),
                                 child: Text(l.downloadsDownloading,
                                     style: tt.labelMedium?.copyWith(
-                                        color: cs.primary,
+                                        color: cs.onSurfaceVariant,
                                         fontWeight: FontWeight.w600)),
                               ),
                               for (final info in active)
@@ -317,6 +524,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                                   mediaHeaders: context.read<LibraryProvider>().mediaHeaders,
                                 ),
                             ],
+                            _cleanupRow(cs, tt, l),
                             // Completed downloads
                             if (completed.isNotEmpty) ...[
                               if (active.isNotEmpty || queued.isNotEmpty)
@@ -336,10 +544,38 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                                   selecting: _selecting,
                                   isSelected: _selected.contains(info.itemId),
                                   onToggle: () => _toggleSelect(info.itemId),
+                                  onPlay: () => _play(info),
                                   onLongPress: () => _enterSelection(info.itemId),
                                   onDelete: () => _deleteSingle(info),
                                   formatBytes: _formatBytes,
                                   mediaHeaders: context.read<LibraryProvider>().mediaHeaders,
+                                ),
+                            ],
+                            // Ebooks kept from the reader, no audio on the phone
+                            if (ebooks.isNotEmpty) ...[
+                              Padding(
+                                padding: const EdgeInsets.only(left: 4, top: 4, bottom: 8),
+                                child: Text(l.downloadsEbooks,
+                                    style: tt.labelMedium?.copyWith(
+                                        color: cs.onSurfaceVariant,
+                                        fontWeight: FontWeight.w600)),
+                              ),
+                              for (final info in ebooks)
+                                _DownloadCard(
+                                  info: info,
+                                  fileSize: cachedEbookBytesSync(info.itemId),
+                                  cs: cs,
+                                  tt: tt,
+                                  selecting: _selecting,
+                                  isSelected: _selected.contains(info.itemId),
+                                  onToggle: () => _toggleSelect(info.itemId),
+                                  onPlay: () => _openEbook(info),
+                                  onLongPress: () => _enterSelection(info.itemId),
+                                  onDelete: () => _deleteEbook(info),
+                                  formatBytes: _formatBytes,
+                                  mediaHeaders: context.read<LibraryProvider>().mediaHeaders,
+                                  playIcon: Icons.menu_book_rounded,
+                                  playTooltip: l.readEbook,
                                 ),
                             ],
                           ],
@@ -364,12 +600,16 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                       child: SafeArea(
                         top: false,
                         child: Row(children: [
-                          Text(
-                            l.downloadsSelectedCount(_selected.length),
-                            style: tt.bodyMedium
-                                ?.copyWith(color: cs.onSurface),
+                          Expanded(
+                            child: Text(
+                              [
+                                l.downloadsSelectedCount(_selected.length),
+                                if (_bytesOf(_selected) > 0) _formatBytes(_bytesOf(_selected)),
+                              ].join(' · '),
+                              style: tt.bodyMedium
+                                  ?.copyWith(color: cs.onSurface),
+                            ),
                           ),
-                          const Spacer(),
                           FilledButton.tonalIcon(
                             icon: const Icon(
                                 Icons.delete_outline_rounded,
@@ -399,10 +639,13 @@ class _DownloadCard extends StatelessWidget {
   final bool selecting;
   final bool isSelected;
   final VoidCallback onToggle;
+  final VoidCallback onPlay;
   final VoidCallback onLongPress;
   final VoidCallback onDelete;
   final String Function(int) formatBytes;
   final Map<String, String> mediaHeaders;
+  final IconData playIcon;
+  final String? playTooltip;
 
   const _DownloadCard({
     required this.info,
@@ -412,10 +655,13 @@ class _DownloadCard extends StatelessWidget {
     required this.selecting,
     required this.isSelected,
     required this.onToggle,
+    required this.onPlay,
     required this.onLongPress,
     required this.onDelete,
     required this.formatBytes,
     required this.mediaHeaders,
+    this.playIcon = Icons.play_circle_outline_rounded,
+    this.playTooltip,
   });
 
   @override
@@ -425,7 +671,7 @@ class _DownloadCard extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: selecting ? onToggle : null,
+        onTap: selecting ? onToggle : onPlay,
         onLongPress: !selecting ? onLongPress : null,
         child: Card(
           elevation: 0,
@@ -498,6 +744,12 @@ class _DownloadCard extends StatelessWidget {
                 ),
                 if (!selecting)
                   IconButton(
+                    icon: Icon(playIcon, color: cs.primary, size: 26),
+                    tooltip: playTooltip ?? Wording.of(context).absorb,
+                    onPressed: onPlay,
+                  ),
+                if (!selecting)
+                  IconButton(
                     icon: Icon(Icons.delete_outline_rounded,
                         color: cs.error, size: 22),
                     tooltip: l.delete,
@@ -513,8 +765,10 @@ class _DownloadCard extends StatelessWidget {
 
   Widget _buildCover() {
     // Try local cover first (offline-safe)
-    if (info.localCoverPath != null && info.localCoverPath!.isNotEmpty) {
-      final file = File(info.localCoverPath!);
+    final localCover =
+        MetadataOverrideService().coverFileFor(info.itemId) ?? info.localCoverPath;
+    if (localCover != null && localCover.isNotEmpty) {
+      final file = File(localCover);
       if (file.existsSync()) {
         return Image.file(file,
             fit: BoxFit.cover,
@@ -524,7 +778,7 @@ class _DownloadCard extends StatelessWidget {
 
     // Try coverUrl via CachedNetworkImage
     if (info.coverUrl != null && info.coverUrl!.isNotEmpty) {
-      if (info.coverUrl!.startsWith('/')) {
+      if (isLocalFilePath(info.coverUrl!)) {
         final file = File(info.coverUrl!);
         if (file.existsSync()) {
           return Image.file(file,
@@ -533,7 +787,7 @@ class _DownloadCard extends StatelessWidget {
         }
         return _coverPlaceholder();
       }
-      return CachedNetworkImage(
+      return CachedNetworkImage(imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet, 
         imageUrl: info.coverUrl!,
         fit: BoxFit.cover,
         httpHeaders: mediaHeaders,
@@ -655,9 +909,10 @@ class _ActiveDownloadCard extends StatelessWidget {
   }
 
   Widget _buildCover() {
-    if (info.coverUrl != null && info.coverUrl!.isNotEmpty) {
-      if (info.coverUrl!.startsWith('/')) {
-        final file = File(info.coverUrl!);
+    final coverUrl = MetadataOverrideService().coverUrlFor(info.itemId) ?? info.coverUrl;
+    if (coverUrl != null && coverUrl.isNotEmpty) {
+      if (isLocalFilePath(coverUrl)) {
+        final file = File(coverUrl);
         if (file.existsSync()) {
           return Image.file(file,
               fit: BoxFit.cover,
@@ -665,8 +920,8 @@ class _ActiveDownloadCard extends StatelessWidget {
         }
         return _coverPlaceholder();
       }
-      return CachedNetworkImage(
-        imageUrl: info.coverUrl!,
+      return CachedNetworkImage(imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet, 
+        imageUrl: coverUrl,
         fit: BoxFit.cover,
         httpHeaders: mediaHeaders,
         placeholder: (_, __) => _coverPlaceholder(),

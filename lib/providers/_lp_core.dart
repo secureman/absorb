@@ -312,6 +312,11 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
   // ── Offline mode ──
 
   Future<void> setManualOffline(bool value) async {
+    if (AppPlatform.lacksDownloads) {
+      _manualOffline = false;
+      _networkOffline = false;
+      return;
+    }
     debugPrint('[Library] setManualOffline($value)');
     _manualOffline = value;
     final prefs = await SharedPreferences.getInstance();
@@ -347,6 +352,11 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
   }
 
   Future<void> restoreOfflineMode() async {
+    if (AppPlatform.lacksDownloads) {
+      _manualOffline = false;
+      _networkOffline = false;
+      return;
+    }
     final prefs = await SharedPreferences.getInstance();
     _manualOffline = prefs.getBool('manual_offline_mode') ?? false;
   }
@@ -406,6 +416,11 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
   }
 
   void setNetworkOffline(bool offline) {
+    if (AppPlatform.lacksDownloads) {
+      _networkOffline = false;
+      AudioPlayerService().setKnownOffline(false);
+      return;
+    }
     final wasOffline = _networkOffline;
     _networkOffline = offline;
     // Mirror into AudioPlayerService so playback start can skip server session
@@ -416,8 +431,10 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
       _stopHealthCheckTimer();
       _buildOfflineSections();
       notifyListeners();
-      AndroidAutoService().refresh(force: true);
-      CarPlayService().refreshTemplates();
+      if (!AppPlatform.lacksPhonePlugins) {
+        AndroidAutoService().refresh(force: true);
+        CarPlayService().refreshTemplates();
+      }
       if (_deviceHasConnectivity && !_manualOffline) {
         _startServerPingTimer();
       }
@@ -442,12 +459,20 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
       } else {
         (this as LibraryProvider).refresh();
       }
-      AndroidAutoService().refresh(force: true);
-      CarPlayService().refreshTemplates();
+      if (!AppPlatform.lacksPhonePlugins) {
+        AndroidAutoService().refresh(force: true);
+        CarPlayService().refreshTemplates();
+      }
     }
   }
 
   void _buildOfflineSections() {
+    if (AppPlatform.lacksDownloads) {
+      _personalizedSections = [];
+      _errorMessage = null;
+      _isLoading = false;
+      return;
+    }
     final isPodcast = isPodcastLibrary;
     final allDownloads = DownloadService().downloadedItems;
     final downloads = allDownloads.where((dl) {
@@ -459,9 +484,23 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
       }
       return (dl.itemId.length > 36) == isPodcast;
     }).toList();
+    final downloadedIds = downloads.map((d) => d.itemId).toSet();
+    final keptEbooks = isPodcast
+        ? const <DownloadInfo>[]
+        : DownloadService().keptEbooks.where((k) {
+            if (downloadedIds.contains(k.itemId)) return false;
+            final libraryId = k.libraryId;
+            if (libraryId != null &&
+                libraryId.isNotEmpty &&
+                _selectedLibraryId != null) {
+              return libraryId == _selectedLibraryId;
+            }
+            return true;
+          }).toList();
     debugPrint(
-        '[Library] Building offline sections: ${downloads.length}/${allDownloads.length} downloads (${isPodcast ? "podcast" : "book"})');
-    if (downloads.isEmpty) {
+        '[Library] Building offline sections: ${downloads.length}/${allDownloads.length} downloads (${isPodcast ? "podcast" : "book"}) '
+        '+${keptEbooks.length} kept ebooks library=$_selectedLibraryId of ${_libraries.length}');
+    if (downloads.isEmpty && keptEbooks.isEmpty) {
       _personalizedSections = [];
       _errorMessage = null;
       _isLoading = false;
@@ -475,6 +514,9 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
       double duration = 0;
       List<dynamic> chapters = [];
       String? episodeTitle;
+      String? showTitle;
+      String? showAuthor;
+      Map<String, dynamic>? ebookFile;
       if (dl.sessionData != null) {
         try {
           final session = jsonDecode(dl.sessionData!) as Map<String, dynamic>;
@@ -482,6 +524,13 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
           chapters = session['chapters'] as List<dynamic>? ?? [];
           episodeTitle = session['episodeTitle'] as String? ??
               session['displayTitle'] as String?;
+          final meta = session['mediaMetadata'];
+          if (meta is Map) {
+            showTitle = meta['title'] as String?;
+            showAuthor = meta['author'] as String? ?? meta['authorName'] as String?;
+          }
+          ebookFile = resolveEbookFile(
+              session['libraryItem'] as Map<String, dynamic>?);
         } catch (_) {}
       }
 
@@ -500,9 +549,11 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
             'chapters': chapters,
           },
           'media': {
+            // An episode's download keeps the episode as its title and the
+            // show as its author; the card wants the show's own name here.
             'metadata': {
-              'title': dl.title ?? 'Unknown Title',
-              'authorName': dl.author ?? '',
+              'title': showTitle ?? dl.author ?? dl.title ?? 'Unknown Title',
+              'authorName': showAuthor ?? '',
             },
             'duration': duration,
             'chapters': chapters,
@@ -518,6 +569,7 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
             },
             'duration': duration,
             'chapters': chapters,
+            if (ebookFile != null) 'ebookFile': ebookFile,
           },
         };
       }
@@ -530,11 +582,29 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
       final isFinished =
           _progressMap[dl.itemId]?['isFinished'] == true || progress >= 0.999;
 
-      if (progress > 0 && !isFinished) {
-        continueEntities.add(entity);
-      } else {
-        downloadedEntities.add(entity);
-      }
+      if (progress > 0 && !isFinished) continueEntities.add(entity);
+      downloadedEntities.add(entity);
+    }
+    for (final kept in keptEbooks) {
+      Map<String, dynamic>? item;
+      try {
+        item = (jsonDecode(kept.sessionData ?? '{}')
+            as Map<String, dynamic>)['libraryItem'] as Map<String, dynamic>?;
+      } catch (_) {}
+      final ebookFile = resolveEbookFile(item);
+      downloadedEntities.add({
+        'id': kept.itemId,
+        if (kept.libraryId != null) 'libraryId': kept.libraryId,
+        'media': {
+          'metadata': {
+            'title': kept.title ?? 'Unknown Title',
+            'authorName': kept.author ?? '',
+          },
+          'duration': 0,
+          'chapters': const <dynamic>[],
+          if (ebookFile != null) 'ebookFile': ebookFile,
+        },
+      });
     }
 
     _personalizedSections = [
@@ -567,6 +637,7 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
   }
 
   void _injectDownloadedSection() {
+    if (AppPlatform.lacksDownloads) return;
     final isPodcast = isPodcastLibrary;
     final allDownloads = DownloadService().downloadedItems;
     final downloads = allDownloads.where((dl) {
@@ -585,6 +656,9 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
       double duration = 0;
       List<dynamic> chapters = [];
       String? episodeTitle;
+      String? showTitle;
+      String? showAuthor;
+      Map<String, dynamic>? ebookFile;
       if (dl.sessionData != null) {
         try {
           final session = jsonDecode(dl.sessionData!) as Map<String, dynamic>;
@@ -592,6 +666,13 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
           chapters = session['chapters'] as List<dynamic>? ?? [];
           episodeTitle = session['episodeTitle'] as String? ??
               session['displayTitle'] as String?;
+          final meta = session['mediaMetadata'];
+          if (meta is Map) {
+            showTitle = meta['title'] as String?;
+            showAuthor = meta['author'] as String? ?? meta['authorName'] as String?;
+          }
+          ebookFile = resolveEbookFile(
+              session['libraryItem'] as Map<String, dynamic>?);
         } catch (_) {}
       }
 
@@ -609,9 +690,11 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
             'chapters': chapters,
           },
           'media': {
+            // An episode's download keeps the episode as its title and the
+            // show as its author; the card wants the show's own name here.
             'metadata': {
-              'title': dl.title ?? 'Unknown Title',
-              'authorName': dl.author ?? '',
+              'title': showTitle ?? dl.author ?? dl.title ?? 'Unknown Title',
+              'authorName': showAuthor ?? '',
             },
             'duration': duration,
             'chapters': chapters,
@@ -627,6 +710,7 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
             },
             'duration': duration,
             'chapters': chapters,
+            if (ebookFile != null) 'ebookFile': ebookFile,
           },
         });
       }
@@ -661,6 +745,12 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
     return (mp['ebookProgress'] as num?)?.toDouble() ?? 0;
   }
 
+  /// The ebook's own reading progress, apart from any audio progress.
+  double getEbookProgress(String? itemId) {
+    if (itemId == null) return 0;
+    return (_progressMap[itemId]?['ebookProgress'] as num?)?.toDouble() ?? 0;
+  }
+
   /// Reflect ebook reading progress in the in-memory map right away, so covers
   /// and the detail sheet update on return from the reader instead of waiting
   /// for the server round-trip / socket echo.
@@ -671,7 +761,70 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
     mp['ebookProgress'] = progress.clamp(0.0, 1.0);
     if (finished) mp['isFinished'] = true;
     _progressMap[itemId] = mp;
+    // Reading again after a reset or "not finished" is new progress; while
+    // the item stayed marked reset, the reader couldn't see its own saved
+    // page and started over on every open.
+    _resetItems.remove(itemId);
+    _scheduleEbookSpotsSave();
     notifyListeners();
+  }
+
+  static const _ebookSpotsKey = 'ebook_spots';
+
+  /// Ebook places kept on the phone. Audio positions have their own local
+  /// copy, but an ebook place lived only in memory once the server had it,
+  /// so starting the app offline showed every ebook back at 0% and the
+  /// reader opened at the start.
+  void _scheduleEbookSpotsSave() {
+    if (!_ebookSpotsLoaded) return;
+    _ebookSpotsSaveTimer?.cancel();
+    _ebookSpotsSaveTimer = Timer(const Duration(seconds: 2), _saveEbookSpots);
+  }
+
+  void _forgetEbookSpotsInMemory() {
+    _ebookSpotsSaveTimer?.cancel();
+    _ebookSpotsSaveTimer = null;
+    _ebookSpotsLoaded = false;
+  }
+
+  Future<void> _saveEbookSpots() async {
+    _ebookSpotsSaveTimer = null;
+    if (!_ebookSpotsLoaded) return;
+    final spots = <String, Map<String, dynamic>>{};
+    for (final e in _progressMap.entries) {
+      final loc = e.value['ebookLocation'] as String?;
+      final prog = (e.value['ebookProgress'] as num?)?.toDouble() ?? 0;
+      if ((loc == null || loc.isEmpty) && prog <= 0) continue;
+      spots[e.key] = {'loc': loc, 'prog': prog};
+    }
+    await ScopedPrefs.setString(_ebookSpotsKey, jsonEncode(spots));
+  }
+
+  /// Only used when the server couldn't be reached at startup. Online, the
+  /// server's list is the truth, as it always was.
+  Future<void> _overlaySavedEbookSpots() async {
+    final raw = await ScopedPrefs.getString(_ebookSpotsKey);
+    var changed = false;
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        final saved = jsonDecode(raw) as Map<String, dynamic>;
+        for (final e in saved.entries) {
+          final v = e.value;
+          if (v is! Map || _resetItems.contains(e.key)) continue;
+          final current = _progressMap[e.key];
+          if (current?['ebookLocation'] != null) continue;
+          _progressMap[e.key] = {
+            ...?current,
+            'ebookLocation': v['loc'],
+            'ebookProgress': ((v['prog'] as num?)?.toDouble() ?? 0).clamp(0.0, 1.0),
+          };
+          changed = true;
+        }
+      } catch (e) {
+        debugPrint('[Progress] saved ebook places unreadable: $e');
+      }
+    }
+    if (changed) notifyListeners();
   }
 
   double getEpisodeProgress(String itemId, String episodeId) {
@@ -712,15 +865,63 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
 
   /// True if [itemId] currently appears in the personalized "Continue Listening"
   /// shelf. Gates the "Remove from Continue Listening" book action.
-  bool isInContinueListeningShelf(String itemId) {
-    for (final section in _personalizedSections) {
-      if (section is! Map<String, dynamic>) continue;
-      if (section['id'] != 'continue-listening') continue;
-      for (final e in (section['entities'] as List<dynamic>? ?? const [])) {
-        if (e is Map<String, dynamic> && e['id'] == itemId) return true;
+  bool isInContinueListeningShelf(String itemId) => continueShelfOf(itemId) == 'continue-listening';
+
+  /// Which Continue shelf shows [itemId], 'continue-listening' or
+  /// 'continue-reading', or null. Gates the remove-from-Continue action.
+  String? continueShelfOf(String itemId) {
+    for (final id in const ['continue-listening', 'continue-reading']) {
+      for (final section in _personalizedSections) {
+        if (section is! Map<String, dynamic> || section['id'] != id) continue;
+        for (final e in (section['entities'] as List<dynamic>? ?? const [])) {
+          if (e is Map<String, dynamic> && e['id'] == itemId) return id;
+        }
       }
     }
-    return false;
+    return null;
+  }
+
+  /// Takes a book or a series off the Continue shelves straight away. A
+  /// refresh already on its way could otherwise put it back from before the
+  /// server heard.
+  void hideFromContinueShelves({String? itemId, String? seriesId}) {
+    final now = DateTime.now();
+    if (itemId != null) _hiddenShelfItems[itemId] = now;
+    if (seriesId != null) _hiddenShelfSeries[seriesId] = now;
+    _personalizedSections = _withoutJustHidden(_personalizedSections);
+    notifyListeners();
+  }
+
+  List<dynamic> _withoutJustHidden(List<dynamic> sections) {
+    final now = DateTime.now();
+    bool stale(String _, DateTime at) => now.difference(at) > const Duration(minutes: 2);
+    _hiddenShelfItems.removeWhere(stale);
+    _hiddenShelfSeries.removeWhere(stale);
+    if (_hiddenShelfItems.isEmpty && _hiddenShelfSeries.isEmpty) return sections;
+    bool hidden(String shelf, Object? e) {
+      if (e is! Map) return false;
+      if (shelf != 'continue-series') return _hiddenShelfItems.containsKey(e['id']);
+      final series = [
+        ((e['media'] as Map?)?['metadata'] as Map?)?['series'],
+        e['series'],
+      ].expand((s) => s is List ? s : [s]);
+      return series.any((s) => s is Map && _hiddenShelfSeries.containsKey(s['id']));
+    }
+
+    return [
+      for (final section in sections)
+        if (section is Map<String, dynamic> &&
+            const {'continue-listening', 'continue-reading', 'continue-series'}.contains(section['id']))
+          {
+            ...section,
+            'entities': [
+              for (final e in (section['entities'] as List<dynamic>? ?? const []))
+                if (!hidden(section['id'] as String, e)) e,
+            ],
+          }
+        else
+          section,
+    ];
   }
 
   /// If one of [seriesIds] (the opened book's series) is currently shown in the
@@ -880,6 +1081,7 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
   void clearProgressFor(String itemId) {
     _progressMap.remove(itemId);
     _localProgressOverrides.remove(itemId);
+    _scheduleEbookSpotsSave();
     notifyListeners();
   }
 
@@ -913,13 +1115,17 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
     _localProgressOverrides.remove(itemId);
     _locallyFinishedItems.remove(itemId);
     _resetItems.add(itemId);
+    _scheduleEbookSpotsSave();
     notifyListeners();
   }
 
   void _buildProgressMap(AuthProvider auth) {
+    _forgetEbookSpotsInMemory();
     _progressMap = {};
     final progressList = auth.userJson?['mediaProgress'] as List<dynamic>?;
     if (progressList != null) {
+      unawaited(ProgressSyncService()
+          .rememberServerProgress(progressList.whereType<Map<String, dynamic>>()));
       for (final mp in progressList) {
         if (mp is Map<String, dynamic>) {
           final itemId = mp['libraryItemId'] as String?;
@@ -931,9 +1137,16 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
         }
       }
     }
+    unawaited(_overlayLocalEbookProgress(fromServer: progressList != null));
+  }
+
+  Future<void> _overlayLocalEbookProgress({required bool fromServer}) async {
+    if (!fromServer) await _overlaySavedEbookSpots();
     // Overlay queued-offline ebook positions (their PATCH never landed), so a
     // cold start can't resume the reader behind the last page read offline.
-    _overlayPendingEbookProgress();
+    await _overlayPendingEbookProgress();
+    _ebookSpotsLoaded = true;
+    if (fromServer) _scheduleEbookSpotsSave();
   }
 
   // Once overlaid here, the position lives in _progressMap like any local
@@ -969,6 +1182,7 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
           (await ScopedPrefs.getStringList('pending_syncs')).toSet();
       final progressList = await _api!.getAllProgress();
       if (progressList != null) {
+          unawaited(ProgressSyncService().rememberServerProgress(progressList));
           final localFinished = <String, Map<String, dynamic>>{};
           if (_lastFinishedItemId != null &&
               _progressMap.containsKey(_lastFinishedItemId!)) {
@@ -1057,6 +1271,13 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
           }
           (this as _AbsorbingMixin)
               ._pruneRemotelyFinishedBooks(_progressMap.keys);
+          // The loaded book is never deleted, so it is let go first.
+          unawaited(() async {
+            final absorbing = this as _AbsorbingMixin;
+            await absorbing._letGoOfBookFinishedElsewhere();
+            await absorbing._deleteDownloadsFinishedElsewhere();
+          }());
+          _scheduleEbookSpotsSave();
       }
     } catch (_) {}
   }
@@ -1210,6 +1431,16 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
   static const _localProbeFailuresToFlip = 2;
   static const _localProbePiggybackWindow = Duration(seconds: 25);
 
+  // Away from home the local server never answers, and a ping every 30s all
+  // day on mobile data (or with no signal at all) is pure waste. After two
+  // minutes of misses the checks spread out to at most every 5 minutes. A
+  // network change starts the fast checks again, so joining home WiFi still
+  // switches over straight away.
+  int _remoteProbeMisses = 0;
+  DateTime? _nextRemoteProbeAt;
+  static const _remoteProbeFastMisses = 4;
+  static const _remoteProbeMaxGap = Duration(minutes: 5);
+
   void _startLocalProbeTimer() {
     final auth = _auth;
     if (auth == null) return;
@@ -1223,6 +1454,8 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
       _stopLocalProbeTimer();
       return;
     }
+    _remoteProbeMisses = 0;
+    _nextRemoteProbeAt = null;
     if (_localProbeTimer != null) return;
     _localProbeFailures = 0;
     _localProbeTimer = Timer.periodic(_localProbeInterval, (_) => _probeLocalServer());
@@ -1260,6 +1493,12 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
         DateTime.now().difference(last) < _localProbePiggybackWindow) {
       return;
     }
+    final nextRemote = _nextRemoteProbeAt;
+    if (!auth.useLocalServer &&
+        nextRemote != null &&
+        DateTime.now().isBefore(nextRemote)) {
+      return;
+    }
 
     final probe = await ApiService.pingServerDetailed(
       auth.localServerUrl,
@@ -1289,8 +1528,20 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
       await auth.checkLocalServer();
       _localLastReachableAt = DateTime.now();
       _localProbeFailures = 0;
+      _remoteProbeMisses = 0;
+      _nextRemoteProbeAt = null;
     } else {
-      debugPrint('[Library] Local probe miss while on remote (${probe.detail})');
+      _remoteProbeMisses++;
+      if (_remoteProbeMisses > _remoteProbeFastMisses) {
+        final steps = _remoteProbeMisses - _remoteProbeFastMisses;
+        final gap = _localProbeInterval * (1 << steps.clamp(0, 4));
+        final wait = gap < _remoteProbeMaxGap ? gap : _remoteProbeMaxGap;
+        _nextRemoteProbeAt = DateTime.now().add(wait);
+        debugPrint(
+            '[Library] Local probe miss while on remote (${probe.detail}), next in ${wait.inSeconds}s');
+      } else {
+        debugPrint('[Library] Local probe miss while on remote (${probe.detail})');
+      }
     }
   }
 
@@ -1308,10 +1559,19 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
     _healthCheckTimer = Timer.periodic(const Duration(seconds: 60), (_) async {
       if (_networkOffline || _manualOffline || !_deviceHasConnectivity) return;
       if ((_auth?.activeServerUrl ?? _auth?.serverUrl ?? '').isEmpty) return;
-      final reachableUrl =
+      var reachableUrl =
           await _pingActiveServerWithFallback(const Duration(seconds: 10));
       if (reachableUrl == null) {
-        debugPrint('[Library] Health check failed — server unreachable, going offline');
+        // One lost answer is often a short drop on the phone's side, so ask
+        // once more before tearing the online state down.
+        debugPrint('[Library] Health check missed - confirming before going offline');
+        await Future.delayed(const Duration(seconds: 3));
+        if (_networkOffline || _manualOffline || !_deviceHasConnectivity) return;
+        reachableUrl =
+            await _pingActiveServerWithFallback(const Duration(seconds: 10));
+      }
+      if (reachableUrl == null) {
+        debugPrint('[Library] Health check failed twice — server unreachable, going offline');
         setNetworkOffline(true);
       } else {
         notifyServerReachable(reachableUrl);
@@ -1328,6 +1588,63 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
     _healthCheckTimer = null;
   }
 
+  /// BookOrbit pushes no progress events, so while the app is open the book
+  /// sitting paused in the player is checked against the server instead, and
+  /// a newer position from another device goes through the same handler the
+  /// Audiobookshelf socket feeds. Its notification feed runs alongside.
+  void _startBookOrbitPoll() {
+    _bookOrbitPollTimer?.cancel();
+    _bookOrbitPollTimer = null;
+    final api = _api;
+    if (_auth?.isBookOrbit != true || api == null ||
+        _isBackgrounded || _readerQuiet || PlayerSettings.einkMode) {
+      BookOrbitNotificationSocket.instance.stop();
+      return;
+    }
+    _bookOrbitPollTimer = Timer.periodic(
+        const Duration(seconds: 30), (_) => _pollPausedBookProgress());
+    unawaited(BookOrbitNotificationSocket.instance.start(api));
+  }
+
+  void _stopBookOrbitPoll() {
+    _bookOrbitPollTimer?.cancel();
+    _bookOrbitPollTimer = null;
+    BookOrbitNotificationSocket.instance.stop();
+  }
+
+  Future<void> _pollPausedBookProgress() async {
+    final api = _api;
+    if (api == null || !api.isBookOrbit || isOffline) return;
+    final player = AudioPlayerService();
+    final itemId = player.currentItemId;
+    if (!player.hasBook || player.isPlaying || itemId == null) return;
+    if (LocalMediaService.isLocalId(itemId)) return;
+    final episodeId = player.currentEpisodeId;
+    final key = episodeId != null ? '$itemId-$episodeId' : itemId;
+    try {
+      final mp = await api.getItemProgress(key);
+      if (mp == null ||
+          player.isPlaying ||
+          player.currentItemId != itemId ||
+          player.currentEpisodeId != episodeId) {
+        return;
+      }
+      final serverUpd = (mp['lastUpdate'] as num?)?.toInt() ?? 0;
+      if (serverUpd <= await ProgressSyncService().getSavedTimestamp(key)) return;
+      // A chapter picked or a start still loading moved the player after the
+      // server's save, without saving yet.
+      if (serverUpd <= (player.lastSeekAt?.millisecondsSinceEpoch ?? 0)) return;
+      // The same server save, already handled on an earlier check.
+      final seen = '$key:$serverUpd';
+      if (seen == _bookOrbitPollSeen) return;
+      _bookOrbitPollSeen = seen;
+      debugPrint('[Sync] BookOrbit has a newer position for the paused book');
+      _onRemoteProgressUpdated(mp);
+    } catch (e) {
+      debugPrint('[Sync] BookOrbit progress poll failed: $e');
+    }
+  }
+
   // ── Battery-saving lifecycle ──
 
   void onAppBackgrounded() {
@@ -1335,6 +1652,7 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
     _backgroundedAt = DateTime.now();
     _stopServerPingTimer();
     _stopHealthCheckTimer();
+    _stopBookOrbitPoll();
     if (!AudioPlayerService().isPlaying) {
       _stopLocalProbeTimer();
     }
@@ -1366,11 +1684,13 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
   void setReaderQuiet(bool quiet) {
     if (_readerQuiet == quiet) return;
     _readerQuiet = quiet;
+    PlayerScreenWake.covered.value = quiet;
     if (quiet) {
       _readerQuietAt = DateTime.now();
       debugPrint('[Library] Reader open - quieting live work');
       _stopServerPingTimer();
       _stopHealthCheckTimer();
+      _stopBookOrbitPoll();
       if (!AudioPlayerService().isPlaying) _stopLocalProbeTimer();
       _softDisconnectSocket();
       return;
@@ -1392,6 +1712,7 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
       debugPrint('[Library] E-ink mode on - quieting live work');
       _stopServerPingTimer();
       _stopHealthCheckTimer();
+      _stopBookOrbitPoll();
       if (!AudioPlayerService().isPlaying) _stopLocalProbeTimer();
       _softDisconnectSocket();
       return;
@@ -1405,7 +1726,9 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
   /// and awake. [quietSince] is when live work stopped, so a long gap can
   /// replay what the socket would have delivered.
   void _resumeLiveWork({DateTime? quietSince}) {
+    if (_auth?.isBookOrbit == true) unawaited(_api?.ensureMediaReady());
     _softReconnectSocket();
+    _startBookOrbitPoll();
     if (_networkOffline && _deviceHasConnectivity && !_manualOffline) {
       _startServerPingTimer();
     } else if (!_networkOffline && !_manualOffline) {
@@ -1422,6 +1745,10 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
           : DateTime.now().difference(quietSince);
       if (away != null && away > const Duration(seconds: 30)) {
         _catchUpAfterBackground();
+        if (_auth?.isBookOrbit == true) {
+          unawaited(_pollPausedBookProgress());
+          unawaited(_catchUpRemoteProgress());
+        }
       }
     }
   }
@@ -1523,6 +1850,17 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
   /// them. On every socket auth, pull the server's progress list and replay
   /// entries newer than what we hold through the same handler the live
   /// event uses, so pruning and shelf refreshes behave identically.
+  /// The socket signing in proves the server answers, so an app that went
+  /// offline while changing networks comes back now instead of on its next
+  /// timed check (GH #553).
+  void _onSocketAuthenticated() {
+    if (_networkOffline && !_manualOffline) {
+      debugPrint('[Library] Socket signed in while offline - checking the server');
+      unawaited(tryReconnect());
+    }
+    unawaited(_catchUpRemoteProgress());
+  }
+
   Future<void> _catchUpRemoteProgress() async {
     final api = _api;
     if (api == null) return;
@@ -1545,6 +1883,11 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
         final localUpd =
             ((_progressMap[key]?['lastUpdate']) as num?)?.toInt() ?? 0;
         if (serverUpd <= localUpd) continue;
+        // What this device saved itself counts too, not just the last
+        // server value it happened to see - otherwise a reconnect after an
+        // offline stretch replays the server's pre-outage position over it.
+        final savedAt = await ProgressSyncService().getSavedTimestamp(key);
+        if (serverUpd <= savedAt) continue;
         _onRemoteProgressUpdated(mp);
         applied++;
       }
@@ -1556,16 +1899,53 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
     }
   }
 
+  /// A start reads the position this phone saved, and only asks the server
+  /// for a couple of seconds before playing. On a slow server that loses,
+  /// and the book resumes from a spot another device has long moved past
+  /// even though its newer position already arrived here. Store it where
+  /// the start looks, but only when it's newer than this phone's own save.
+  Future<void> _storeNewerServerPosition(
+      String key, Map<String, dynamic> mp) async {
+    if (mp['isFinished'] == true) return;
+    // BookOrbit's list carries only a percent for some books, with a
+    // currentTime of 0 that is no place at all: storing it sent the next
+    // start back to the beginning.
+    if (mp['positionUnknown'] == true) return;
+    final serverTime = (mp['currentTime'] as num?)?.toDouble();
+    final serverUpd = (mp['lastUpdate'] as num?)?.toInt() ?? 0;
+    if (serverTime == null || serverUpd <= 0) return;
+    final sync = ProgressSyncService();
+    if (serverUpd <= await sync.getSavedTimestamp(key)) return;
+    final local = await sync.getLocal(key);
+    final localTime = (local?['currentTime'] as num?)?.toDouble();
+    if (localTime != null && (localTime - serverTime).abs() < 1.0) return;
+    final duration = (mp['duration'] as num?)?.toDouble() ??
+        (local?['duration'] as num?)?.toDouble() ??
+        0;
+    await sync.cacheServerProgress(
+      itemId: key,
+      currentTime: serverTime,
+      duration: duration,
+      overridePending: true,
+    );
+    debugPrint('[Sync] Stored newer server position for $key: '
+        '${localTime?.toStringAsFixed(1) ?? '-'}s -> ${serverTime.toStringAsFixed(1)}s');
+  }
+
   void _onRemoteProgressUpdated(Map<String, dynamic> mp) {
     final itemId = mp['libraryItemId'] as String?;
     final episodeId = mp['episodeId'] as String?;
     if (itemId == null) return;
     final key = episodeId != null ? '$itemId-$episodeId' : itemId;
+    unawaited(ProgressSyncService().rememberServerProgress([mp]));
     if (_locallyFinishedItems.contains(key) && mp['isFinished'] != true) return;
     final player = AudioPlayerService();
     final playingKey = player.currentEpisodeId != null
         ? '${player.currentItemId}-${player.currentEpisodeId}'
         : player.currentItemId;
+    if (!(key == playingKey && player.isPlaying)) {
+      unawaited(_storeNewerServerPosition(key, mp));
+    }
     if (key == playingKey && player.hasBook) {
       if (mp['isFinished'] == true && !_resetItems.contains(key)) {
         // Re-reading a finished book: the server keeps isFinished=true and
@@ -1579,6 +1959,11 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
         if (!player.isPlaying || nearEnd) {
           (this as _AbsorbingMixin)
               .markFinishedLocally(key, skipAutoAdvance: true, fromRemote: true);
+          unawaited(() async {
+            final absorbing = this as _AbsorbingMixin;
+            await absorbing._letGoOfBookFinishedElsewhere(progress: mp);
+            await absorbing._deleteDownloadsFinishedElsewhere();
+          }());
         }
       } else if (mp['isFinished'] != true) {
         final prevUpd = ((_progressMap[key]?['lastUpdate']) as num?)?.toInt() ?? 0;
@@ -1594,13 +1979,44 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
             newUpd > prevUpd &&
             !player.isPlaying &&
             !ChromecastService().isCasting) {
-          final posS = player.position.inMilliseconds / 1000.0;
-          if ((serverTime - posS).abs() > 5.0) {
-            debugPrint('[Sync] Adopting newer remote position for paused player: '
-                '${posS.toStringAsFixed(1)}s -> ${serverTime.toStringAsFixed(1)}s');
-            unawaited(player.seekTo(
-                Duration(milliseconds: (serverTime * 1000).round())));
-          }
+          // "Newer than the last server value we saw" is not "newer than
+          // where this phone got to": after an hour offline the server still
+          // holds the position from before the outage, and adopting it drags
+          // the paused player back and then syncs that old spot up over the
+          // real one. The position saved here carries its own timestamp.
+          unawaited(() async {
+            // This phone's own sync coming back can only be behind where it
+            // is now (GH #440), whatever the clocks say.
+            final from = mp['fromSession'];
+            if (from != null && from == player.playbackSessionId) {
+              debugPrint('[Sync] Ignoring remote position for paused player: '
+                  "it is this phone's own sync ($from)");
+              return;
+            }
+            final savedAt =
+                await ProgressSyncService().getSavedTimestamp(key);
+            if (newUpd <= savedAt) {
+              debugPrint('[Sync] Ignoring remote position for paused player: '
+                  'server ${serverTime.toStringAsFixed(1)}s ($newUpd) is older '
+                  'than what this phone saved ($savedAt)');
+              return;
+            }
+            final movedAt = player.lastSeekAt?.millisecondsSinceEpoch ?? 0;
+            if (newUpd <= movedAt) {
+              debugPrint('[Sync] Ignoring remote position for paused player: '
+                  'server ${serverTime.toStringAsFixed(1)}s ($newUpd) is older '
+                  'than the last move here ($movedAt)');
+              return;
+            }
+            if (player.isPlaying) return;
+            final posS = player.position.inMilliseconds / 1000.0;
+            if ((serverTime - posS).abs() > 5.0) {
+              debugPrint('[Sync] Adopting newer remote position for paused player: '
+                  '${posS.toStringAsFixed(1)}s -> ${serverTime.toStringAsFixed(1)}s');
+              await player.seekTo(
+                  Duration(milliseconds: (serverTime * 1000).round()));
+            }
+          }());
         }
         notifyListeners();
       }
@@ -1626,7 +2042,9 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
       registerUpdatedAt(id, ts.toInt());
       // Mirror into AA/CarPlay so the next browse-tree refresh hands out a
       // ts-suffixed cover URI and the native cover cache can invalidate.
-      AndroidAutoService.notifyItemUpdated(id, ts.toInt());
+      if (!AppPlatform.lacksPhonePlugins) {
+        AndroidAutoService.notifyItemUpdated(id, ts.toInt());
+      }
     }
     if (id != null) {
       final coverPath = (data['media'] as Map<String, dynamic>?)?['coverPath'] as String?;
@@ -1645,6 +2063,7 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
   }
 
   void _onRemoteSeriesUpdated() {
+    (this as _AbsorbingMixin)._onServerSeriesChangedForUpNext();
     loadPersonalizedView(force: true);
     (this as LibraryProvider).loadSeries();
   }
@@ -1759,11 +2178,11 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
 
     try {
       await _refreshProgress();
-      _personalizedSections = await _api!.getPersonalizedView(
+      _personalizedSections = _withoutJustHidden(await _api!.getPersonalizedView(
             _selectedLibraryId!,
             include: const ['numEpisodesIncomplete'],
           ) ??
-          [];
+          []);
       for (final section in _personalizedSections) {
         for (final e in (section['entities'] as List<dynamic>? ?? [])) {
           if (e is Map<String, dynamic>) {
@@ -1777,6 +2196,11 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
           }
         }
       }
+      // Playlists and collections load straight away: they came last, and a
+      // podcast-only step below that threw skipped them (GH #413).
+      loadPlaylists();
+      loadCollections();
+      _narratedToContinueListening();
       await (this as _AbsorbingMixin)._updateAbsorbingCache();
 
       _injectDownloadedSection();
@@ -1784,13 +2208,11 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
       // Snapshot after injection so a tab flip restores the full shelf set.
       _sectionsByLibrary[_selectedLibraryId!] = _personalizedSections;
       _sectionsFetchedAt[_selectedLibraryId!] = DateTime.now();
+      SiriService().scheduleCatalogUpdate();
 
       if (isPodcastLibrary) {
         _hydrateRssFeedFieldsDeferred();
       }
-
-      loadPlaylists();
-      loadCollections();
     } catch (e) {
       if (_isLikelyNetworkError(e)) {
         _goOffline();
@@ -1816,7 +2238,12 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
     final existing = _progressShelvesInFlight;
     if (existing != null) {
       await existing;
-      return;
+      // A forced refresh wants an answer from after it was asked for.
+      if (!force) return;
+      if (_progressShelvesInFlight != null) {
+        await _progressShelvesInFlight;
+        return;
+      }
     }
 
     if (!force &&
@@ -1906,7 +2333,69 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
       }
     }
 
-    _personalizedSections = merged;
+    _personalizedSections = _withoutJustHidden(merged);
+    _narratedToContinueListening();
+  }
+
+  /// Audiobookshelf sees only an ebook in an EPUB that reads itself aloud, so
+  /// one being listened to comes back under Continue Reading. Absorb plays it
+  /// as an audiobook, so while it has listening progress it moves to Continue
+  /// Listening. One only being read stays where it is.
+  void _narratedToContinueListening() {
+    final api = _api;
+    if (api == null || api.isBookOrbit || isPodcastLibrary) return;
+    final sections = _personalizedSections;
+    final ri = sections.indexWhere((s) => s is Map<String, dynamic> && s['id'] == 'continue-reading');
+    if (ri < 0) return;
+    final reading = sections[ri] as Map<String, dynamic>;
+    final keep = <dynamic>[];
+    final moved = <Map<String, dynamic>>[];
+    for (final e in (reading['entities'] as List<dynamic>? ?? const [])) {
+      final id = e is Map<String, dynamic> ? e['id'] as String? : null;
+      final listened = id != null &&
+          NarratedBooks.contains(id) &&
+          _progressMap[id]?['isFinished'] != true &&
+          (((_progressMap[id]?['currentTime'] as num?) ?? 0) > 0 ||
+              (_localProgressOverrides[id] ?? 0) > 0);
+      if (listened) {
+        moved.add(e as Map<String, dynamic>);
+      } else {
+        keep.add(e);
+      }
+    }
+    if (moved.isEmpty) return;
+
+    final li = sections.indexWhere((s) => s is Map<String, dynamic> && s['id'] == 'continue-listening');
+    final listening = li < 0 ? null : sections[li] as Map<String, dynamic>;
+    final entities = List<dynamic>.from(listening?['entities'] as List<dynamic>? ?? const []);
+    int at(dynamic e) {
+      if (e is! Map<String, dynamic>) return 0;
+      final v = e['progressLastUpdate'] ?? _progressMap[e['id']]?['lastUpdate'];
+      return v is num ? v.toInt() : 0;
+    }
+    for (final m in moved) {
+      if (entities.any((e) => e is Map<String, dynamic> && e['id'] == m['id'])) continue;
+      final when = at(m);
+      final i = entities.indexWhere((e) => at(e) < when);
+      entities.insert(i < 0 ? entities.length : i, m);
+    }
+
+    final next = List<dynamic>.from(sections);
+    next[ri] = {...reading, 'entities': keep};
+    final shelf = <String, dynamic>{
+      ...?listening,
+      'id': 'continue-listening',
+      'label': listening?['label'] ?? 'Continue Listening',
+      'type': listening?['type'] ?? 'book',
+      'entities': entities,
+    };
+    if (li < 0) {
+      next.insert(0, shelf);
+    } else {
+      next[li] = shelf;
+    }
+    _personalizedSections = next;
+    debugPrint('[Narration] ${moved.length} narrated book(s) moved from Continue Reading to Continue Listening');
   }
 
   void _hydrateRssFeedFieldsDeferred() {
@@ -1934,7 +2423,7 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
         _lastRssHydrationLibraryId = libraryId;
 
         if (_selectedLibraryId == libraryId && sections.isNotEmpty) {
-          _personalizedSections = sections;
+          _personalizedSections = _withoutJustHidden(sections);
           await (this as _AbsorbingMixin)._updateAbsorbingCache();
           notifyListeners();
         }
@@ -1945,36 +2434,90 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
     }());
   }
 
+  Object? _rememberedQueueSource;
+
+  Future<String?> _activeQueueSourceId(String kind) => kind == 'playlist'
+      ? PlayerSettings.getQueuePlaylistId()
+      : PlayerSettings.getQueueCollectionId();
+
+  /// Saves [source] for offline use when it is the one the queue plays
+  /// through. Called with every live copy, so an edit or a new order on
+  /// the server replaces what was saved.
+  Future<void> _rememberQueueSource(
+    String kind,
+    Map<String, dynamic> source,
+  ) async {
+    if (identical(source, _rememberedQueueSource)) return;
+    final id = source['id'];
+    if (id is! String || id.isEmpty) return;
+    if (await _activeQueueSourceId(kind) != id) return;
+    _rememberedQueueSource = source;
+    await QueueSourceCache.write(kind, id, source);
+  }
+
+  /// A fresh list of [libId]'s playlists or collections came in: save the
+  /// queue's one again, or forget it when that library dropped it.
+  Future<void> _refreshSavedQueueSource(
+    String kind,
+    List<dynamic> loaded,
+    String libId,
+  ) async {
+    final id = await _activeQueueSourceId(kind);
+    if (id == null) return;
+    final live = loaded
+        .whereType<Map<String, dynamic>>()
+        .where((s) => s['id'] == id)
+        .firstOrNull;
+    if (live != null) {
+      await _rememberQueueSource(kind, live);
+    } else {
+      await QueueSourceCache.dropIfIn(kind, id, libId);
+    }
+  }
+
   // ── Playlists ──
 
   Future<void> loadPlaylists({bool force = false}) async {
     if (_api == null || _selectedLibraryId == null || isOffline) return;
 
+    final libId = _selectedLibraryId!;
+    // A load already running for another library (a switch mid-load) would
+    // hand this one that library's playlists.
     final existing = _playlistsInFlight;
-    if (existing != null) {
+    if (existing != null && _playlistsInFlightFor == libId) {
       await existing;
       return;
     }
 
-    final inFlight = _doLoadPlaylists();
+    final inFlight = _doLoadPlaylists(libId);
     _playlistsInFlight = inFlight;
+    _playlistsInFlightFor = libId;
     try {
       await inFlight;
     } finally {
       if (identical(_playlistsInFlight, inFlight)) {
         _playlistsInFlight = null;
+        _playlistsInFlightFor = null;
       }
     }
   }
 
-  Future<void> _doLoadPlaylists() async {
+  Future<void> _doLoadPlaylists([String? forLibrary]) async {
+    final libId = forLibrary ?? _selectedLibraryId;
+    if (_api == null || libId == null) return;
     _isLoadingPlaylists = true;
     try {
       // Keep whatever we already had when the request fails, rather than
       // blanking the shelves over one bad response.
-      final loaded = await _api!.getLibraryPlaylists(_selectedLibraryId!);
-      if (loaded != null) _playlists = loaded;
-    } catch (_) {}
+      final loaded = await _api!.getLibraryPlaylists(libId);
+      if (loaded != null && _selectedLibraryId == libId) _playlists = loaded;
+      if (loaded != null) {
+        unawaited(_refreshSavedQueueSource('playlist', loaded, libId));
+      }
+      debugPrint('[Library] playlists for $libId: ${loaded?.length ?? 'failed'}');
+    } catch (e) {
+      debugPrint('[Library] playlists for $libId failed: $e');
+    }
     _isLoadingPlaylists = false;
     notifyListeners();
     unawaited(_catchUpQueueAutoDownloads());
@@ -1982,6 +2525,7 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
 
   Future<Map<String, dynamic>?> createPlaylist(String name) async {
     if (_api == null || _selectedLibraryId == null) return null;
+    if (_api!.isBookOrbit) return createCollection(name);
     final result = await _api!.createPlaylist(_selectedLibraryId!, name);
     if (result != null) {
       _playlists = [..._playlists, result];
@@ -1996,6 +2540,7 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
     String? episodeId,
   }) async {
     if (_api == null) return false;
+    if (_api!.isBookOrbit) return addToCollection(playlistId, libraryItemId);
     final updated = await _api!.addItemToPlaylist(
       playlistId, libraryItemId, episodeId: episodeId,
     );
@@ -2012,6 +2557,7 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
     String? episodeId,
   }) async {
     if (_api == null) return false;
+    if (_api!.isBookOrbit) return removeFromCollection(playlistId, libraryItemId);
     final updated = await _api!.removeItemFromPlaylist(
       playlistId, libraryItemId, episodeId: episodeId,
     );
@@ -2043,8 +2589,11 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
 
   Future<bool> deletePlaylist(String playlistId) async {
     if (_api == null) return false;
+    if (_api!.isBookOrbit) return await deleteCollection(playlistId) == 200;
     final ok = await _api!.deletePlaylist(playlistId);
     if (ok) {
+      // A deleted playlist cannot stay the queue.
+      unawaited(PlayerSettings.clearQueueModePlaylistIfActive(playlistId));
       _playlists = _playlists.where((p) => (p as Map)['id'] != playlistId).toList();
       _hiddenSectionIds.remove('playlist:$playlistId');
       _sectionOrder.remove('playlist:$playlistId');
@@ -2059,32 +2608,81 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
   Future<void> loadCollections({bool force = false}) async {
     if (_api == null || _selectedLibraryId == null || isOffline) return;
 
+    final libId = _selectedLibraryId!;
     final existing = _collectionsInFlight;
-    if (existing != null) {
+    if (existing != null && _collectionsInFlightFor == libId) {
       await existing;
       return;
     }
 
-    final inFlight = _doLoadCollections();
+    final inFlight = _doLoadCollections(libId);
     _collectionsInFlight = inFlight;
+    _collectionsInFlightFor = libId;
     try {
       await inFlight;
     } finally {
       if (identical(_collectionsInFlight, inFlight)) {
         _collectionsInFlight = null;
+        _collectionsInFlightFor = null;
       }
     }
   }
 
-  Future<void> _doLoadCollections() async {
+  Future<void> _doLoadCollections([String? forLibrary]) async {
+    final libId = forLibrary ?? _selectedLibraryId;
+    if (_api == null || libId == null) return;
     _isLoadingCollections = true;
     try {
-      final loaded = await _api!.getLibraryCollections(_selectedLibraryId!);
-      if (loaded != null) _collections = loaded;
+      final loaded = await _api!.getLibraryCollections(libId);
+      if (loaded != null && _selectedLibraryId == libId) _collections = loaded;
+      if (loaded != null) {
+        unawaited(_refreshSavedQueueSource('collection', loaded, libId));
+      }
     } catch (_) {}
     _isLoadingCollections = false;
     notifyListeners();
     unawaited(_catchUpQueueAutoDownloads());
+  }
+
+  /// A BookOrbit collection or Smart Scope that holds more books than the
+  /// Lists tab loaded.
+  bool collectionHasMore(String collectionId) {
+    final c = _collections
+        .whereType<Map<String, dynamic>>()
+        .where((c) => c['id'] == collectionId)
+        .firstOrNull;
+    if (c == null) return false;
+    final total = ((c['bookOrbit'] as Map?)?['total'] as num?)?.toInt();
+    return total != null && ((c['books'] as List<dynamic>?)?.length ?? 0) < total;
+  }
+
+  /// Loads the next page of such a collection's books. False when the page
+  /// could not be fetched.
+  Future<bool> loadMoreCollectionBooks(String collectionId) async {
+    final api = _api;
+    if (api == null || !collectionHasMore(collectionId)) return true;
+    final before = _collections
+        .whereType<Map<String, dynamic>>()
+        .firstWhere((c) => c['id'] == collectionId);
+    final have = (before['books'] as List<dynamic>?)?.length ?? 0;
+    final page = await api.collectionBooksPage(collectionId, page: have ~/ 100);
+    if (page == null) return false;
+    final at = _collections.indexWhere((c) => c is Map && c['id'] == collectionId);
+    if (at < 0) return true;
+    final current = _collections[at] as Map<String, dynamic>;
+    final books = [...(current['books'] as List<dynamic>? ?? const [])];
+    final seen = books.map((b) => (b as Map)['id']).toSet();
+    for (final b in page) {
+      if (seen.add(b['id'])) books.add(b);
+    }
+    final bo = Map<String, dynamic>.from(current['bookOrbit'] as Map? ?? const {});
+    // Rules can match fewer books than when the list loaded; stop at the end.
+    if (books.length == (current['books'] as List<dynamic>? ?? const []).length) {
+      bo['total'] = books.length;
+    }
+    _collections = [..._collections]..[at] = {...current, 'books': books, 'bookOrbit': bo};
+    notifyListeners();
+    return true;
   }
 
   Future<Map<String, dynamic>?> createCollection(String name, {List<String> books = const []}) async {
@@ -2116,6 +2714,13 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
     return false;
   }
 
+  Future<bool> setCollectionPublic(String collectionId, bool isPublic) async {
+    if (_api == null) return false;
+    final ok = await _api!.setCollectionPublic(collectionId, isPublic);
+    if (ok) await _doLoadCollections();
+    return ok;
+  }
+
   Future<bool> reorderCollectionBooks(
     String collectionId,
     List<String> bookIds,
@@ -2135,6 +2740,8 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
     if (_api == null) return 0;
     final status = await _api!.deleteCollection(collectionId);
     if (status == 200) {
+      // A deleted collection cannot stay the queue.
+      unawaited(PlayerSettings.clearQueueModeCollectionIfActive(collectionId));
       _collections = _collections.where((c) => (c as Map)['id'] != collectionId).toList();
       _hiddenSectionIds.remove('collection:$collectionId');
       _sectionOrder.remove('collection:$collectionId');
@@ -2261,10 +2868,11 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
       final id = 'collection:${cm['id']}';
       allSections[id] = {
         'id': id,
-        'label': 'Server Collection - ${cm['name'] ?? 'Collection'}',
+        'label': _collectionSectionLabel(cm),
         'type': 'collection',
         'entities': (cm['books'] as List<dynamic>?) ?? [],
         '_collectionId': cm['id'],
+        if (_isSmartScope(cm)) '_smartScope': true,
       };
     }
 
@@ -2312,7 +2920,14 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
         result.add(allSections.remove(id)!);
       }
     }
+    // An order saved before Continue Reading existed (BookOrbit had none)
+    // gets it next to Continue Listening rather than at the bottom.
+    final reading = allSections.remove('continue-reading');
     result.addAll(allSections.values);
+    if (reading != null) {
+      final listening = result.indexWhere((s) => s['id'] == 'continue-listening');
+      result.insert(listening + 1, reading);
+    }
     return result;
   }
 
@@ -2334,7 +2949,8 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
       final cm = c as Map<String, dynamic>;
       result.add({
         'id': 'collection:${cm['id']}',
-        'label': 'Server Collection - ${cm['name'] as String? ?? 'Collection'}',
+        'label': _collectionSectionLabel(cm),
+        if (_isSmartScope(cm)) 'smartScope': 'true',
       });
     }
     for (final genre in _addedGenres) {
@@ -2344,6 +2960,19 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
       });
     }
     return result;
+  }
+
+  bool _isSmartScope(Map<String, dynamic> cm) =>
+      (cm['bookOrbit'] as Map?)?['smartScope'] == true;
+
+  // Audiobookshelf collections are shared by everyone on the server, so their
+  // rows say so. BookOrbit lists the user's own collections and Smart Scopes.
+  String _collectionSectionLabel(Map<String, dynamic> cm) {
+    final name = cm['name'] as String? ?? 'Collection';
+    final kind = cm['bookOrbit'] is! Map
+        ? 'Server Collection'
+        : _isSmartScope(cm) ? 'Smart Scope' : 'Collection';
+    return '$kind - $name';
   }
 
   // ── Podcast subscriptions ──
@@ -2584,7 +3213,7 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
     List<String>? keys,
     Map<String, Map<String, dynamic>>? meta,
   }) async {
-    if (_api == null || isOffline) return false;
+    if (AppPlatform.lacksDownloads || _api == null || isOffline) return false;
     final wifiOnly = await PlayerSettings.getWifiOnlyDownloads();
     if (wifiOnly) {
       final connectivity = await Connectivity().checkConnectivity();
@@ -2668,7 +3297,12 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
   }
 
   Future<void> catchUpSubscribedPodcasts() async {
-    if (_subscribedPodcasts.isEmpty || _api == null || isOffline) return;
+    if (AppPlatform.lacksDownloads ||
+        _subscribedPodcasts.isEmpty ||
+        _api == null ||
+        isOffline) {
+      return;
+    }
     for (final podcastId in _subscribedPodcasts) {
       await _downloadSubscribedEpisodes(podcastId);
     }
@@ -2690,7 +3324,12 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
   }
 
   void _catchUpRollingDownloads() async {
-    if (_api == null || isOffline || _rollingDownloadSeries.isEmpty) return;
+    if (AppPlatform.lacksDownloads ||
+        _api == null ||
+        isOffline ||
+        _rollingDownloadSeries.isEmpty) {
+      return;
+    }
 
     final wifiOnly = await PlayerSettings.getWifiOnlyDownloads();
     if (wifiOnly) {
@@ -2739,12 +3378,15 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
   }
 
   void _checkRollingDownloads(String playingKey) async {
+    if (AppPlatform.lacksDownloads) return;
     final api = _api;
     if (api == null || isOffline) return;
     // With the "auto series download" default on, a book in a series enables
-    // rolling download for that series on first play (books only).
+    // rolling download for that series on first play. Podcasts have their own
+    // switch that does the same for a show.
     final autoSeriesDefault =
         await PlayerSettings.getAutoSeriesDownloadDefault();
+    final autoShowDefault = await PlayerSettings.getAutoShowDownloadDefault();
     final player = AudioPlayerService();
     final activeKey = player.currentEpisodeId == null
         ? player.currentItemId
@@ -2756,12 +3398,23 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
             : await PlayerSettings.getBookQueueMode();
     final globalQueueAutoDownload =
         await PlayerSettings.getQueueAutoDownload();
-    if (_rollingDownloadSeries.isEmpty && !autoSeriesDefault) return;
+    if (_rollingDownloadSeries.isEmpty &&
+        !autoSeriesDefault &&
+        !autoShowDefault) {
+      return;
+    }
     final count = await PlayerSettings.getRollingDownloadCount();
     _checkListRollingDownloads(playingKey, count);
 
     if (playingKey.length > 36) {
       final showId = playingKey.substring(0, 36);
+      var switchedOn = false;
+      if (autoShowDefault && _rollingDownloadSeries.add(showId)) {
+        _rememberRollingDownloadSource(showId, kind: 'podcast');
+        await _saveRollingDownloadSeries();
+        notifyListeners();
+        switchedOn = true;
+      }
       final activeShowId = activeKey != null && activeKey.length > 36
           ? activeKey.substring(0, 36)
           : null;
@@ -2776,7 +3429,10 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
             activeSourceEnabled: activeShowId != null &&
                 _rollingDownloadSeries.contains(activeShowId),
           );
-      if (activeQueueOwnsWindow && activeShowId == showId) return;
+      if (activeQueueOwnsWindow && activeShowId == showId) {
+        if (switchedOn) unawaited(_checkQueueAutoDownloads(playingKey));
+        return;
+      }
       if (_rollingDownloadSeries.contains(showId)) {
         _rollingDownloadPodcast(playingKey, count);
       }
@@ -2791,10 +3447,12 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
         }
       }
       if (seriesId == null) return;
+      var switchedOn = false;
       if (autoSeriesDefault && !_rollingDownloadSeries.contains(seriesId)) {
         _rollingDownloadSeries.add(seriesId);
         await _saveRollingDownloadSeries();
         notifyListeners();
+        switchedOn = true;
       }
       String? activeSeriesId;
       if (activeKey != null && activeKey.length <= 36) {
@@ -2821,11 +3479,49 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
             activeSourceEnabled: activeSeriesId != null &&
                 _rollingDownloadSeries.contains(activeSeriesId),
           );
-      if (activeQueueOwnsWindow && activeSeriesId == seriesId) return;
+      if (activeQueueOwnsWindow && activeSeriesId == seriesId) {
+        // The queue's own check may have looked before the series was on.
+        if (switchedOn) unawaited(_checkQueueAutoDownloads(playingKey));
+        return;
+      }
       if (_rollingDownloadSeries.contains(seriesId)) {
         _rollingDownloadBook(playingKey, count);
       }
     }
+  }
+
+  /// With "Auto-download series" on, starting a book switches its series on
+  /// and the next books start downloading, without waiting for the later
+  /// look-ahead check that a short listen never reaches. "Auto-download
+  /// podcasts" does the same for an episode's show.
+  Future<void> _seriesDownloadsOnFirstPlay(String playingKey) async {
+    if (AppPlatform.lacksDownloads) return;
+    final api = _api;
+    if (api == null || isOffline) return;
+    if (playingKey.length > 36) {
+      if (!await PlayerSettings.getAutoShowDownloadDefault()) return;
+      if (!identical(_api, api)) return;
+      // The check switches the show on itself, and runs the queue's check
+      // again when it did.
+      if (!_rollingDownloadSeries.contains(playingKey.substring(0, 36))) {
+        _checkRollingDownloads(playingKey);
+      }
+      return;
+    }
+    if (!await PlayerSettings.getAutoSeriesDownloadDefault()) return;
+    final known = _itemDataWithSeries(playingKey);
+    var (seriesId, _) =
+        known != null ? _StateMixin._extractSeries(known) : (null, null);
+    if (seriesId == null) {
+      final fullItem = await api.getLibraryItem(playingKey);
+      if (fullItem != null) (seriesId, _) = _StateMixin._extractSeries(fullItem);
+    }
+    if (!identical(_api, api)) return;
+    if (seriesId == null || !_rollingDownloadSeries.add(seriesId)) return;
+    await _saveRollingDownloadSeries();
+    notifyListeners();
+    _checkRollingDownloads(playingKey);
+    unawaited(_checkQueueAutoDownloads(playingKey));
   }
 
   /// Per-playlist and per-collection auto-download. Mirrors how series behave:
@@ -3018,6 +3714,7 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
   // queue auto-download that never fired looked identical to one that never
   // ran. Each return now names the gate that stopped it. Strip before beta.
   Future<void> _checkQueueAutoDownloads(String playingKey) async {
+    if (AppPlatform.lacksDownloads) return;
     try {
       final self = this as LibraryProvider;
       final planGeneration = ++_queueDownloadPlanGeneration;
@@ -3300,6 +3997,7 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
       if (downloads.isDownloaded(key) || downloads.isDownloading(key)) {
         continue;
       }
+      await downloads.liftAutoDownloadBlock(key);
       final error = await downloads.downloadItem(
         api: api,
         itemId: key,
@@ -3328,6 +4026,7 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
   }
 
   Future<void> _catchUpQueueAutoDownloads() async {
+    if (AppPlatform.lacksDownloads) return;
     final itemId = AudioPlayerService().currentItemId;
     if (itemId == null || LocalMediaService.isLocalId(itemId)) {
       debugPrint(
@@ -3343,7 +4042,7 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
   Future<void> syncQueueAutoDownloads() => _catchUpQueueAutoDownloads();
 
   void _checkAutoDownloadOnStream(String playingKey) async {
-    if (_api == null || isOffline) {
+    if (AppPlatform.lacksDownloads || _api == null || isOffline) {
       return;
     }
     final enabled = await PlayerSettings.getAutoDownloadOnStream();
@@ -3376,6 +4075,7 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
   }
 
   Future<void> _rollingDownloadBook(String bookId, int count) async {
+    if (AppPlatform.lacksDownloads) return;
     var data = _itemDataWithSeries(bookId);
     var (seriesId, currentSeq) =
         data != null ? _StateMixin._extractSeries(data) : (null, null);
@@ -3410,7 +4110,7 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
         coverUrl: getCoverUrl(bookId),
         libraryId: libraryId,
       );
-      newDownloads++;
+      if (!dl.isAutoDownloadBlocked(bookId)) newDownloads++;
     }
     if (!anchorFinished) queued++;
 
@@ -3452,10 +4152,12 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
         libraryId: bookMap['libraryId'] as String? ?? libraryId,
       );
       queued++;
-      newDownloads++;
+      if (!dl.isAutoDownloadBlocked(id)) newDownloads++;
     }
 
-    if (newDownloads > 0) {
+    // Only what will really start is announced: not a book that was deleted
+    // by hand, and nothing while downloads wait for Wi-Fi.
+    if (newDownloads > 0 && await dl.autoDownloadsCanStart()) {
       final l = _l();
       _showRollingToast(
           l?.lpDownloadingBooks(newDownloads)
@@ -3465,6 +4167,7 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
   }
 
   Future<void> _rollingDownloadPodcast(String compoundKey, int count) async {
+    if (AppPlatform.lacksDownloads) return;
     final showId = compoundKey.substring(0, 36);
     final episodeId = compoundKey.substring(37);
 
@@ -3510,7 +4213,7 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
         episodeId: episodeId,
         libraryId: libraryId,
       );
-      newDownloads++;
+      if (!dl.isAutoDownloadBlocked(compoundKey)) newDownloads++;
     }
     if (!anchorFinished) queued++;
 
@@ -3541,10 +4244,12 @@ mixin _CoreMixin on ChangeNotifier, _StateMixin {
         libraryId: libraryId,
       );
       queued++;
-      newDownloads++;
+      if (!dl.isAutoDownloadBlocked(key)) newDownloads++;
     }
 
-    if (newDownloads > 0) {
+    // Only what will really start is announced: not a book that was deleted
+    // by hand, and nothing while downloads wait for Wi-Fi.
+    if (newDownloads > 0 && await dl.autoDownloadsCanStart()) {
       final l = _l();
       _showRollingToast(
           l?.lpDownloadingEpisodes(newDownloads)

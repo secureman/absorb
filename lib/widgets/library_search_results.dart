@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
+    show ImageRenderMethodForWeb;
 import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
 import 'cover_badges.dart';
+import '../providers/auth_provider.dart';
 import '../providers/library_provider.dart';
 import '../services/audio_player_service.dart';
 import '../services/download_service.dart';
 import 'author_books_sheet.dart';
 import 'book_detail_sheet.dart';
+import 'absorbing_shared.dart' show BlurPaddedCover, softCover;
+import 'book_details_card.dart';
 import 'episode_list_sheet.dart';
 import 'narrator_books_sheet.dart';
 import 'series_books_sheet.dart';
@@ -43,9 +48,13 @@ class BookResultTile extends StatelessWidget {
     final isExplicit = PlayerSettings.showExplicitBadge && metadata['explicit'] == true;
     final isDownloaded = itemId != null && DownloadService().isDownloaded(itemId);
     final isFinished = itemId != null && lib.getProgressData(itemId)?['isFinished'] == true;
+    final isSkimmed = itemId != null && lib.getProgressData(itemId)?['skimmed'] == true;
 
     String? coverUrl;
-    if (itemId != null && serverUrl != null && token != null) {
+    final bookOrbitApi = context.read<AuthProvider>().apiService;
+    if (itemId != null && bookOrbitApi != null && bookOrbitApi.isBookOrbit) {
+      coverUrl = lib.getCoverUrl(itemId, width: 200);
+    } else if (itemId != null && serverUrl != null && token != null) {
       final cleanUrl = serverUrl!.endsWith('/')
           ? serverUrl!.substring(0, serverUrl!.length - 1)
           : serverUrl!;
@@ -53,6 +62,16 @@ class BookResultTile extends StatelessWidget {
       final ts = item['updatedAt'] as num?;
       if (ts != null) coverUrl = '$coverUrl&ts=${ts.toInt()}';
     }
+
+    final picture = coverUrl != null
+        ? CachedNetworkImage(imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet, 
+            imageUrl: coverUrl,
+            fit: BoxFit.cover,
+            httpHeaders: lib.mediaHeaders,
+            placeholder: (_, __) => _ph(cs),
+            errorWidget: (_, __, ___) => _ph(cs),
+          )
+        : _ph(cs);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
@@ -66,7 +85,7 @@ class BookResultTile extends StatelessWidget {
             FocusManager.instance.primaryFocus?.unfocus();
             if (itemId != null) {
               final lib = context.read<LibraryProvider>();
-              if (lib.isPodcastLibrary) {
+              if (lib.isPodcastItem(item)) {
                 EpisodeListSheet.show(context, item);
               } else {
                 showBookDetailSheet(context, itemId);
@@ -79,18 +98,14 @@ class BookResultTile extends StatelessWidget {
               SizedBox(
                 width: 56,
                 height: 56,
-                child: Stack(
+                child: CoverOrigin(
+                  item: item,
+                  radius: 0,
+                  cover: BlurPaddedCover(blurChild: coverUrl == null ? picture : softCover(coverUrl), child: picture),
+                  child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    coverUrl != null
-                        ? CachedNetworkImage(
-                            imageUrl: coverUrl,
-                            fit: BoxFit.cover,
-                            httpHeaders: lib.mediaHeaders,
-                            placeholder: (_, __) => _ph(cs),
-                            errorWidget: (_, __, ___) => _ph(cs),
-                          )
-                        : _ph(cs),
+                    picture,
                     if (sequenceBadge != null)
                       Positioned(
                         top: 3, left: 3,
@@ -122,11 +137,13 @@ class BookResultTile extends StatelessWidget {
                         child: CoverStateBadges(
                           isDownloaded: isDownloaded,
                           isFinished: isFinished,
+                          isSkimmed: isSkimmed,
                           iconOnly: true,
                           iconSize: 14,
                         ),
                       ),
                   ],
+                  ),
                 ),
               ),
               Expanded(
@@ -321,7 +338,7 @@ class EpisodeResultTile extends StatelessWidget {
                 width: 56,
                 height: 56,
                 child: coverUrl != null
-                    ? CachedNetworkImage(
+                    ? CachedNetworkImage(imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet, 
                         imageUrl: coverUrl,
                         fit: BoxFit.cover,
                         httpHeaders: context.read<LibraryProvider>().mediaHeaders,
@@ -396,7 +413,10 @@ class AuthorResultTile extends StatelessWidget {
     final numBooks = author['numBooks'] as int?;
 
     String? imageUrl;
-    if (authorId.isNotEmpty && serverUrl != null && token != null) {
+    final api = context.read<AuthProvider>().apiService;
+    if (api != null && api.isBookOrbit) {
+      if (author['imagePath'] != null) imageUrl = api.getAuthorImageUrl(authorId);
+    } else if (authorId.isNotEmpty && serverUrl != null && token != null) {
       final cleanUrl = serverUrl!.endsWith('/')
           ? serverUrl!.substring(0, serverUrl!.length - 1)
           : serverUrl!;
@@ -430,7 +450,7 @@ class AuthorResultTile extends StatelessWidget {
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: imageUrl != null
-                      ? CachedNetworkImage(
+                      ? CachedNetworkImage(imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet, 
                           imageUrl: imageUrl,
                           fit: BoxFit.cover,
                           httpHeaders: context.read<LibraryProvider>().mediaHeaders,

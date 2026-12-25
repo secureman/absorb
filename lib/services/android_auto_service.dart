@@ -1,19 +1,26 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show File, Platform;
+import 'dart:io' show File;
+import 'dart:math' show max;
 import 'package:audio_service/audio_service.dart';
 
 import 'package:flutter/foundation.dart';
+import 'package:home_widget/home_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api_service.dart';
+import 'home_widget_service.dart';
+import 'server_backend.dart';
 import 'audio_player_service.dart';
 import 'book_search_index.dart';
 import 'download_service.dart';
+import 'metadata_override_service.dart';
+import 'notification_cover.dart';
 import 'progress_sync_service.dart';
 import 'scoped_prefs.dart';
 import 'user_account_service.dart';
 import '../l10n/app_localizations.dart';
 import '../main.dart' show rootNavigatorKey;
+import '../utils/app_platform.dart';
 
 // ─── Media ID scheme ─────────────────────────────────────────────────
 //
@@ -42,6 +49,7 @@ class AutoMediaIds {
   // Root tabs
   static const root = 'root';
   static const continueListening = 'continue';
+  static const continuePrefix = 'continue:';
   static const recentlyAdded = 'recently-added';
   static const library = 'library';
   static const downloads = 'downloads';
@@ -52,14 +60,21 @@ class AutoMediaIds {
   static const seriesPrefix = 'series:';
   static const authorPrefix = 'author:';
   static const showPrefix = 'show:';
+  static const collectionPrefix = 'collection:';
+  static const playlistPrefix = 'playlist:';
 
   // Build IDs
   static String itemId(String absId) => '$itemPrefix$absId';
+  static String continueLib(String libraryId) => '$continuePrefix$libraryId';
   static String libId(String libraryId) => '$libPrefix$libraryId';
   static String libBooks(String libraryId) => '$libPrefix$libraryId:books';
   static String libSeries(String libraryId) => '$libPrefix$libraryId:series';
   static String libAuthors(String libraryId) => '$libPrefix$libraryId:authors';
   static String libBookPrefix(String libraryId, String prefix) => '$libPrefix$libraryId:p:$prefix';
+  static String libCollections(String libraryId) => '$libPrefix$libraryId:collections';
+  static String libPlaylists(String libraryId) => '$libPrefix$libraryId:playlists';
+  static String collectionId(String cId, String libId) => '$collectionPrefix$cId@$libId';
+  static String playlistId(String pId, String libId) => '$playlistPrefix$pId@$libId';
   static String seriesId(String sId, String libId) => '$seriesPrefix$sId@$libId';
   static String authorId(String aId, String libId) => '$authorPrefix$aId@$libId';
   static String showId(String sId, String libId) => '$showPrefix$sId@$libId';
@@ -67,6 +82,11 @@ class AutoMediaIds {
   // Parse helpers
   static String? absItemId(String mediaId) =>
       mediaId.startsWith(itemPrefix) ? mediaId.substring(itemPrefix.length) : null;
+
+  /// The library of a "continue:<libraryId>" folder.
+  static String? parseContinueLib(String mediaId) => mediaId.startsWith(continuePrefix)
+      ? mediaId.substring(continuePrefix.length)
+      : null;
 
   /// Parse "series:<seriesId>@<libId>" → {seriesId, libId}
   static ({String seriesId, String libId})? parseSeries(String mediaId) {
@@ -93,6 +113,15 @@ class AutoMediaIds {
     final at = rest.indexOf('@');
     if (at < 0) return null;
     return (showId: rest.substring(0, at), libId: rest.substring(at + 1));
+  }
+
+  /// Parse "collection:<id>@<libId>" or "playlist:<id>@<libId>".
+  static ({String id, String libId})? parseGroup(String mediaId, String prefix) {
+    if (!mediaId.startsWith(prefix)) return null;
+    final rest = mediaId.substring(prefix.length);
+    final at = rest.indexOf('@');
+    if (at < 0) return null;
+    return (id: rest.substring(0, at), libId: rest.substring(at + 1));
   }
 
   /// Parse "lib:<libraryId>" or "lib:<libraryId>:books" etc.
@@ -132,6 +161,8 @@ class AutoBookEntry {
   final String mediaType;
   /// Library ID. Required to build a `show:` browse id for podcast shows.
   final String? libraryId;
+  /// When the item was added to the server (ms), for the Date Added sort.
+  final int? addedAt;
 
   const AutoBookEntry({
     required this.id,
@@ -145,6 +176,7 @@ class AutoBookEntry {
     this.showId,
     this.mediaType = 'book',
     this.libraryId,
+    this.addedAt,
   });
 
   /// True when this entry represents a podcast show (not a single episode)
@@ -233,7 +265,7 @@ class AndroidAutoService {
       await _refreshDownloaded();
       _childrenCache.remove(AutoMediaIds.downloads);
       _childrenCache.remove(AutoMediaIds.root);
-      if (Platform.isAndroid) {
+      if (AppPlatform.isAndroid) {
         try {
           // ignore: deprecated_member_use
           await AudioServiceBackground.notifyChildrenChanged(AutoMediaIds.downloads);
@@ -274,11 +306,13 @@ class AndroidAutoService {
     _recentlyAdded = [];
     _downloaded = [];
     _libraries = [];
+    _lastListened = {};
     _lastRefresh = null;
     _downloadsReady = false;
     _isRefreshing = false;
     _childrenCache.clear();
     _childrenInFlight.clear();
+    _groupEntries.clear();
     debugPrint('[AutoBrowse] Cache cleared (user switch/logout)');
   }
 
@@ -296,6 +330,7 @@ class AndroidAutoService {
   void _invalidateRefreshSensitiveChildren() {
     _childrenCache.removeWhere((k, _) =>
         _refreshSensitiveParents.contains(k) ||
+        k.startsWith(AutoMediaIds.continuePrefix) ||
         k.startsWith(AutoMediaIds.libPrefix));
   }
 
@@ -315,7 +350,8 @@ class AndroidAutoService {
         customHeaders = Map<String, String>.from(jsonDecode(headersJson) as Map);
       } catch (_) {}
     }
-    return ApiService(
+    return ApiService.forSession(
+      backend: ServerBackend.loadActive(prefs),
       baseUrl: url,
       token: token,
       refreshToken: refreshToken,
@@ -330,7 +366,7 @@ class AndroidAutoService {
             serverUrl: url,
             username: username,
           ),
-    );
+    ).withMediaReady();
   }
 
   Future<String?> getDefaultLibraryId() async {
@@ -361,6 +397,9 @@ class AndroidAutoService {
   /// data. CarPlayService sets this in init() to call refreshTemplates();
   /// AndroidAuto uses notifyChildrenChanged below independently.
   static void Function()? onServerDataChanged;
+
+  /// Further listeners for the same moment (Siri's list of books).
+  static final List<void Function()> serverDataListeners = [];
 
   Future<void> refresh({bool force = false}) async {
     // Always populate downloads immediately — no server needed.
@@ -416,12 +455,15 @@ class AndroidAutoService {
       debugPrint('[AutoBrowse] Server refresh failed (downloads still available): $e');
     } finally {
       _isRefreshing = false;
+      final openedFolders = _childrenCache.keys
+          .where((k) => k.startsWith(AutoMediaIds.continuePrefix))
+          .toList();
       _invalidateRefreshSensitiveChildren();
-      if (Platform.isAndroid) {
+      if (AppPlatform.isAndroid) {
         // Notify every refresh-sensitive tab, not just root: the head unit
         // only re-queries nodes it's told about, so a root-only notify left
         // the Continue tab showing its pre-refresh (often empty) contents.
-        for (final id in _refreshSensitiveParents) {
+        for (final id in [..._refreshSensitiveParents, ...openedFolders]) {
           try {
             // ignore: deprecated_member_use
             await AudioServiceBackground.notifyChildrenChanged(id);
@@ -432,6 +474,13 @@ class AndroidAutoService {
         onServerDataChanged?.call();
       } catch (e) {
         debugPrint('[AutoBrowse] onServerDataChanged listener threw: $e');
+      }
+      for (final listener in serverDataListeners) {
+        try {
+          listener();
+        } catch (e) {
+          debugPrint('[AutoBrowse] server data listener threw: $e');
+        }
       }
     }
   }
@@ -449,9 +498,26 @@ class AndroidAutoService {
   /// Build a content:// URI for a locally cached cover image.
   /// Android Auto requires content:// URIs, file:// won't work.
   static String localCoverUri(String itemId) {
+    final overrides = MetadataOverrideService();
+    if (overrides.coverFileFor(itemId) != null) {
+      final picked = NotificationCover.pickedId(overrides.coverUrlFor(itemId)!);
+      return 'content://$_coverAuthority/cover/$picked';
+    }
     final ts = _itemUpdatedAt[itemId];
     final base = 'content://$_coverAuthority/cover/$itemId';
     return ts != null ? '$base?ts=$ts' : base;
+  }
+
+  /// When a book's cover last changed, as its server says. Learning it for
+  /// the first time only stamps the cover address; a later change is passed
+  /// on like any other update.
+  static void noteCoverChangedAt(String itemId, int changedAt) {
+    final prev = _itemUpdatedAt[itemId];
+    if (prev == null) {
+      _itemUpdatedAt[itemId] = changedAt;
+    } else if (changedAt > prev) {
+      notifyItemUpdated(itemId, changedAt);
+    }
   }
 
   static void notifyItemUpdated(String itemId, int updatedAt) {
@@ -465,12 +531,34 @@ class AndroidAutoService {
     } catch (e) {
       debugPrint('[AutoBrowse] notifyItemUpdated listener threw: $e');
     }
-    if (Platform.isAndroid) {
+    if (AppPlatform.isAndroid) {
       // ignore: deprecated_member_use
       unawaited(AudioServiceBackground
           .notifyChildrenChanged(AutoMediaIds.root)
           .catchError((_) {}));
     }
+  }
+
+  /// A cover was picked or cleared on this device, so the lists already built
+  /// point at the old ones.
+  static void coverOverridesChanged() {
+    _instance._childrenCache.clear();
+    if (_instance._downloadsReady) unawaited(_instance.refresh(force: true));
+  }
+
+  /// A car sort setting changed, so every cached list may be in the old order.
+  static void browseOrderChanged() {
+    _instance._childrenCache.clear();
+    if (AppPlatform.isAndroid) {
+      for (final id in [AutoMediaIds.root, AutoMediaIds.continueListening]) {
+        // ignore: deprecated_member_use
+        unawaited(AudioServiceBackground
+            .notifyChildrenChanged(id)
+            .catchError((_) {}));
+      }
+    }
+    // CarPlay builds its Continue tab once, along with the others.
+    onServerDataChanged?.call();
   }
 
   Future<void> _refreshDownloaded() async {
@@ -519,7 +607,7 @@ class AndroidAutoService {
         } catch (_) {}
       }
       String coverUrl;
-      if (Platform.isIOS && dl.localCoverPath != null && dl.localCoverPath!.isNotEmpty) {
+      if (AppPlatform.isIOS && dl.localCoverPath != null && dl.localCoverPath!.isNotEmpty) {
         coverUrl = Uri.file(dl.localCoverPath!).toString();
         final ts = _itemUpdatedAt[coverKey];
         if (ts != null) coverUrl = '$coverUrl?ts=$ts';
@@ -547,42 +635,100 @@ class AndroidAutoService {
 
   /// Build the Continue shelf from in-progress downloaded books when the server
   /// is unreachable, so the user can resume in Android Auto / CarPlay without
-  /// digging through the Downloads tab (Discord request). Ordered to match the
-  /// in-app Continue: items the user is actively absorbing first (persisted
-  /// `absorbing_seen_ids`), then most recently played. Relies on `_downloaded`
-  /// already being populated (it always is by the time this runs).
+  /// digging through the Downloads tab (Discord request). Most recently played
+  /// first. Relies on `_downloaded` already being populated (it always is by
+  /// the time this runs).
   Future<void> _buildOfflineContinueFromDownloads() async {
     if (_downloaded.isEmpty) {
       _continueListening = [];
       return;
     }
     final psync = ProgressSyncService();
-    final absorbingOrder = await ScopedPrefs.getStringList('absorbing_seen_ids');
-    final absorbingIndex = <String, int>{};
-    for (var i = 0; i < absorbingOrder.length; i++) {
-      absorbingIndex.putIfAbsent(absorbingOrder[i], () => i);
-    }
-
-    // (absorbing order, last-played ms, entry); a download's id is already the
-    // same key the absorbing list uses (bookId, or showId-episodeId).
-    final ranked = <(int, int, AutoBookEntry)>[];
+    final started = <AutoBookEntry>[];
     for (final entry in _downloaded) {
       final local = await psync.getLocal(entry.id);
       if (local == null) continue;
       final pos = (local['currentTime'] as num?)?.toDouble() ?? 0;
       final finished = local['isFinished'] as bool? ?? false;
       if (finished || pos <= 0) continue; // only books in progress
-      final ts = (local['timestamp'] as num?)?.toInt() ?? 0;
-      final order = absorbingIndex[entry.id] ?? (1 << 30);
-      ranked.add((order, ts, entry));
+      started.add(entry);
     }
-    ranked.sort((a, b) {
-      if (a.$1 != b.$1) return a.$1.compareTo(b.$1);
-      return b.$2.compareTo(a.$2);
-    });
-    _continueListening = ranked.map((e) => e.$3).toList();
+    _continueListening = await _newestFirst(started);
     debugPrint(
         '[AutoBrowse] Offline Continue from downloads: ${_continueListening.length} in-progress');
+  }
+
+  /// When each book or episode was last listened to, as the server has it.
+  Map<String, int> _lastListened = {};
+
+  /// Most recently listened first, going by the server and by what was played
+  /// on this phone since. Anything with no listening yet (the next book of a
+  /// series) keeps its order after the rest.
+  Future<List<AutoBookEntry>> _newestFirst(List<AutoBookEntry> entries) async {
+    final psync = ProgressSyncService();
+    final at = <String, int>{};
+    for (final e in entries) {
+      final local = await psync.getLocal(e.id);
+      final here = ((local?['currentTime'] as num?) ?? 0) > 0
+          ? (local?['timestamp'] as num?)?.toInt() ?? 0
+          : 0;
+      at[e.id] = max(_lastListened[e.id] ?? 0, here);
+    }
+    return _byTime(entries, (e) => at[e.id]!);
+  }
+
+  static List<T> _byTime<T>(List<T> list, int Function(T) at) {
+    final indexed = list.indexed.toList()
+      ..sort((a, b) {
+        final newer = at(b.$2).compareTo(at(a.$2));
+        return newer != 0 ? newer : a.$1.compareTo(b.$1);
+      });
+    return [for (final (_, e) in indexed) e];
+  }
+
+  /// How many items follow the folders when Continue is grouped by library.
+  static const continueRecentCount = 10;
+
+  /// The libraries that get a folder in Continue. Empty when it is a plain
+  /// list: the setting is off, the libraries aren't known (offline), or
+  /// everything in it comes from one of them.
+  Future<List<AutoLibraryEntry>> continueFolders() async {
+    if (_libraries.length < 2 || !await PlayerSettings.getCarGroupContinue()) {
+      return const [];
+    }
+    final used = {for (final e in _continueListening) e.libraryId};
+    final folders = _libraries.where((l) => used.contains(l.id)).toList();
+    return folders.length < 2 ? const [] : folders;
+  }
+
+  /// Everything one library has in Continue, in Continue's own order.
+  Future<List<AutoBookEntry>> continueIn(String libraryId) async => [
+        for (final e in await _newestFirst(_continueListening))
+          if (e.libraryId == libraryId) e,
+      ];
+
+  /// The car asks for Continue again when it is reopened, with other books
+  /// played since the list was made. The same items go back when nothing
+  /// moved, so the car keeps its scroll position.
+  Future<List<MediaItem>> _continueInOrder(
+      String parentMediaId, List<MediaItem> shown) async {
+    final entries = await _newestFirst(_continueListening);
+    final byId = {for (final m in shown) m.id: m};
+    final folders = shown.where((m) => AutoMediaIds.parseContinueLib(m.id) != null);
+    final ordered = folders.isEmpty
+        ? [for (final e in entries) ?byId[AutoMediaIds.itemId(e.id)]]
+        : [
+            ...folders,
+            for (final e in entries.take(continueRecentCount))
+              byId[AutoMediaIds.itemId(e.id)] ?? e.toMediaItem(),
+          ];
+    if (ordered.length != shown.length) return shown;
+    if (ordered.indexed.every((m) => identical(m.$2, shown[m.$1]))) return shown;
+    _continueListening = entries;
+    if (identical(_childrenCache[parentMediaId], shown)) {
+      _childrenCache[parentMediaId] = ordered;
+    }
+    return ordered;
   }
 
   Future<void> _refreshFromServer() async {
@@ -616,6 +762,7 @@ class AndroidAutoService {
         debugPrint('[AutoBrowse] getLibraries empty - treating as offline');
         return;
       }
+      // BookOrbit's Book Dock holds files waiting to be filed, nothing to play.
       _libraries = libs.map((l) {
         final m = l as Map<String, dynamic>;
         return AutoLibraryEntry(
@@ -623,7 +770,9 @@ class AndroidAutoService {
           name: m['name'] as String? ?? 'Library',
           mediaType: m['mediaType'] as String? ?? 'book',
         );
-      }).where((l) => l.id.isNotEmpty && (l.isBook || l.isPodcast)).toList();
+      }).where((l) => l.id.isNotEmpty &&
+              l.id != ApiService.bookDockLibraryId &&
+              (l.isBook || l.isPodcast)).toList();
 
       // ── Personalized shelves merged from all libraries ──
       // Book libraries: continue-listening / continue-series for the Continue
@@ -650,12 +799,26 @@ class AndroidAutoService {
               : Future.value(const <dynamic>[]))
           .toList();
 
+      // The shelves come without the time each book was last heard, so it is
+      // read from the progress list to put several libraries in one order.
+      final progressFuture = api.getAllProgress();
+
       final allSections = await Future.wait(clFutures);
       final allRecentEpisodes = await Future.wait(episodeFutures);
 
-      // Continue Listening: collect, dedupe, sort by lastUpdate desc
+      final progress = await progressFuture;
+      if (progress != null) {
+        _lastListened = {
+          for (final p in progress)
+            if (p['libraryItemId'] is String)
+              (p['episodeId'] == null ? '${p['libraryItemId']}' : '${p['libraryItemId']}-${p['episodeId']}'):
+                  (p['lastUpdate'] as num?)?.toInt() ?? 0,
+        };
+      }
+
       final continueSeenIds = <String>{};
       final continueEntities = <Map<String, dynamic>>[];
+      final nextInSeries = <Map<String, dynamic>>[];
       // Recently Added: ranked entries with their addedAt for cross-library sort.
       final recentSeenKeys = <String>{};
       final recentRanked = <(double, AutoBookEntry)>[];
@@ -673,7 +836,9 @@ class AndroidAutoService {
                 final ep = entity['recentEpisode'] as Map<String, dynamic>?;
                 final key = ep != null ? '$id-${ep['id'] ?? ''}' : id;
                 if (key.isNotEmpty && continueSeenIds.add(key)) {
-                  continueEntities.add(entity);
+                  final known = _libraries.any((l) => l.id == entity['libraryId']);
+                  (sectionId == 'continue-series' ? nextInSeries : continueEntities)
+                      .add(known ? entity : {...entity, 'libraryId': lib.id});
                 }
               }
             }
@@ -706,35 +871,10 @@ class AndroidAutoService {
         }
       }
 
-      // Order Continue to match the in-app Absorbing page: the user's actively
-      // absorbing items come first, in that page's order (most recent first).
-      // The server's mediaProgress.lastUpdate gets bumped on download/sync, so
-      // sorting by it alone looks like "download order" (GH #287); the persisted
-      // absorbing list is the real listening order. Items not in that list
-      // (e.g. continue-series next books) fall after, by lastUpdate.
-      final absorbingOrder =
-          await ScopedPrefs.getStringList('absorbing_seen_ids');
-      final absorbingIndex = <String, int>{};
-      for (var i = 0; i < absorbingOrder.length; i++) {
-        absorbingIndex.putIfAbsent(absorbingOrder[i], () => i);
-      }
-      String continueKey(Map<String, dynamic> e) {
-        final id = e['id'] as String? ?? '';
-        final ep = e['recentEpisode'] as Map<String, dynamic>?;
-        return ep != null ? '$id-${ep['id'] ?? ''}' : id;
-      }
-      continueEntities.sort((a, b) {
-        final ai = absorbingIndex[continueKey(a)] ?? (1 << 30);
-        final bi = absorbingIndex[continueKey(b)] ?? (1 << 30);
-        if (ai != bi) return ai.compareTo(bi);
-        final aTime = ((a['mediaProgress'] as Map<String, dynamic>?)?['lastUpdate'] as num?)?.toDouble() ?? 0;
-        final bTime = ((b['mediaProgress'] as Map<String, dynamic>?)?['lastUpdate'] as num?)?.toDouble() ?? 0;
-        return bTime.compareTo(aTime);
-      });
-      _continueListening = continueEntities
+      _continueListening = await _newestFirst([...continueEntities, ...nextInSeries]
           .map((e) => _entityToEntry(e, api))
           .whereType<AutoBookEntry>()
-          .toList();
+          .toList());
 
       recentRanked.sort((a, b) => b.$1.compareTo(a.$1));
       _recentlyAdded = recentRanked.map((e) => e.$2).toList();
@@ -888,6 +1028,7 @@ class AndroidAutoService {
       coverUrl: localCoverUri(id),
       chapters: chapters,
       libraryId: item['libraryId'] as String?,
+      addedAt: (item['addedAt'] as num?)?.toInt(),
     );
   }
 
@@ -946,13 +1087,41 @@ class AndroidAutoService {
         title: l?.androidAutoCatAuthors ?? 'Authors',
         playable: false,
       ),
+      MediaItem(
+        id: AutoMediaIds.libCollections(libraryId),
+        title: l?.androidAutoCatCollections ?? 'Collections',
+        playable: false,
+      ),
+      if (!ServerBackend.active.isBookOrbit)
+        MediaItem(
+          id: AutoMediaIds.libPlaylists(libraryId),
+          title: l?.androidAutoCatPlaylists ?? 'Playlists',
+          playable: false,
+        ),
     ];
   }
 
   /// Main entry point for browse tree. May make API calls for drilldowns.
   Future<List<MediaItem>> getChildrenOf(String parentMediaId) {
+    // Android asks for this after the app is gone, to keep a resume card in
+    // the quick settings media carousel. Never cached - it has to follow
+    // whatever was played last.
+    if (parentMediaId == AudioService.recentRootId) return _recentChildren();
+    // The car asks for the root when it connects. An app left running since
+    // the last drive still had the lists from back then.
+    final refreshed = _lastRefresh;
+    if (parentMediaId == AutoMediaIds.root &&
+        refreshed != null &&
+        DateTime.now().difference(refreshed) > const Duration(minutes: 5)) {
+      _backgroundRefresh();
+    }
     final cached = _childrenCache[parentMediaId];
-    if (cached != null) return Future.value(cached);
+    if (cached != null) {
+      return parentMediaId == AutoMediaIds.continueListening ||
+              parentMediaId.startsWith(AutoMediaIds.continuePrefix)
+          ? _continueInOrder(parentMediaId, cached)
+          : Future.value(cached);
+    }
 
     final inFlight = _childrenInFlight[parentMediaId];
     if (inFlight != null) return inFlight;
@@ -990,7 +1159,8 @@ class AndroidAutoService {
     }
 
     // ── Top-level tabs ──
-    if (parentMediaId == AutoMediaIds.continueListening) {
+    final continueLibrary = AutoMediaIds.parseContinueLib(parentMediaId);
+    if (parentMediaId == AutoMediaIds.continueListening || continueLibrary != null) {
       // If empty (cold start / background refresh pending), fetch now
       if (_continueListening.isEmpty) {
         try {
@@ -998,6 +1168,22 @@ class AndroidAutoService {
         } catch (e) {
           debugPrint('[AutoBrowse] On-demand continue fetch failed: $e');
         }
+      }
+      _continueListening = await _newestFirst(_continueListening);
+      if (continueLibrary != null) {
+        return (await continueIn(continueLibrary)).map((e) => e.toMediaItem()).toList();
+      }
+      final folders = await continueFolders();
+      if (folders.isNotEmpty) {
+        return [
+          for (final lib in folders)
+            MediaItem(
+              id: AutoMediaIds.continueLib(lib.id),
+              title: lib.name,
+              playable: false,
+            ),
+          for (final e in _continueListening.take(continueRecentCount)) e.toMediaItem(),
+        ];
       }
       return _continueListening.map((e) => e.toMediaItem()).toList();
     }
@@ -1072,7 +1258,38 @@ class AndroidAutoService {
           return _fetchLibrarySeries(libId);
         case 'authors':
           return _fetchLibraryAuthors(libId);
+        case 'collections':
+          final collections = await fetchCollectionsData(libId);
+          return collections
+              .map((c) => MediaItem(
+                    id: AutoMediaIds.collectionId(c.id, libId),
+                    title: c.name,
+                    playable: false,
+                  ))
+              .toList();
+        case 'playlists':
+          final playlists = await fetchPlaylistsData(libId);
+          return playlists
+              .map((p) => MediaItem(
+                    id: AutoMediaIds.playlistId(p.id, libId),
+                    title: p.name,
+                    playable: false,
+                  ))
+              .toList();
       }
+    }
+
+    final collection =
+        AutoMediaIds.parseGroup(parentMediaId, AutoMediaIds.collectionPrefix);
+    if (collection != null) {
+      final books = await fetchCollectionBooksData(collection.id);
+      return books.map((e) => e.toMediaItem()).toList();
+    }
+    final playlist =
+        AutoMediaIds.parseGroup(parentMediaId, AutoMediaIds.playlistPrefix);
+    if (playlist != null) {
+      final items = await fetchPlaylistItemsData(playlist.id);
+      return items.map((e) => e.toMediaItem()).toList();
     }
 
     // ── Show drilldown (podcast episodes) ──
@@ -1247,11 +1464,13 @@ class AndroidAutoService {
       final allShows = <MediaItem>[];
       int page = 0;
       const pageSize = 100;
+      final byAdded = await PlayerSettings.getCarPodcastSort() == 'added';
 
       while (allShows.length < maxItems) {
         final result = await api.getLibraryItems(
           libraryId, page: page, limit: pageSize,
-          sort: 'media.metadata.title', desc: 0,
+          sort: byAdded ? 'addedAt' : 'media.metadata.title',
+          desc: byAdded ? 1 : 0,
         );
         if (result == null) break;
 
@@ -1305,12 +1524,12 @@ class AndroidAutoService {
       final showTitle = metadata['title'] as String? ?? 'Podcast';
       final episodes = media?['episodes'] as List<dynamic>? ?? [];
 
-      // Sort newest first
       final sorted = List<dynamic>.from(episodes);
+      final oldestFirst = await PlayerSettings.getCarEpisodesOldestFirst();
       sorted.sort((a, b) {
         final aTime = (a['publishedAt'] as num?)?.toInt() ?? 0;
         final bTime = (b['publishedAt'] as num?)?.toInt() ?? 0;
-        return bTime.compareTo(aTime);
+        return oldestFirst ? aTime.compareTo(bTime) : bTime.compareTo(aTime);
       });
 
       final coverUri = Uri.tryParse(localCoverUri(showId));
@@ -1421,10 +1640,10 @@ class AndroidAutoService {
   /// are returned only when the matching list exceeds [bucketThreshold] and a
   /// longer prefix actually splits it; otherwise the matching books are a leaf.
   ({List<AutoBookEntry>? books, List<({String prefix, int count})>? buckets})
-      resolveBrowseLevel(List<AutoBookEntry> all, String prefix) {
-    final matching = prefix.isEmpty
-        ? all
-        : all.where((b) => _normTitle(b.title).startsWith(prefix)).toList();
+      resolveBrowseLevel(List<AutoBookEntry> all, String prefix,
+          {String sort = 'title'}) {
+    if (sort == 'added') return _resolveRangeLevel(all, prefix);
+    final matching = booksForPrefix(all, prefix, sort: sort);
     if (matching.length <= bucketThreshold) {
       return (books: matching, buckets: null);
     }
@@ -1434,7 +1653,7 @@ class AndroidAutoService {
     while (true) {
       final counts = <String, int>{};
       for (final b in matching) {
-        final k = _prefixOf(b.title, depth);
+        final k = _prefixOf(_bucketText(b, sort), depth);
         counts[k] = (counts[k] ?? 0) + 1;
       }
       if (counts.length > 1) {
@@ -1445,11 +1664,77 @@ class AndroidAutoService {
       }
       // Single bucket: go deeper only while some title is longer than [depth];
       // otherwise these titles are identical and can't be split - show them.
-      if (!matching.any((b) => _normTitle(b.title).length > depth)) {
+      if (!matching.any((b) => _normTitle(_bucketText(b, sort)).length > depth)) {
         return (books: matching, buckets: null);
       }
       depth++;
     }
+  }
+
+  /// What a book is grouped by: its author for the author sort, else its title.
+  static String _bucketText(AutoBookEntry b, String sort) =>
+      sort == 'author' ? b.author : b.title;
+
+  /// Date Added has no letters to group by, so it splits into numbered runs
+  /// ("1-50", "51-100") in sort order. A range too big for one level splits
+  /// into bigger runs first, so no level lists more than [bucketThreshold].
+  ({List<AutoBookEntry>? books, List<({String prefix, int count})>? buckets})
+      _resolveRangeLevel(List<AutoBookEntry> all, String prefix) {
+    final range = _parseRange(prefix, all.length);
+    final count = range.end - range.start;
+    if (count <= bucketThreshold) {
+      return (books: all.sublist(range.start, range.end), buckets: null);
+    }
+    var size = bucketThreshold;
+    while ((count / size).ceil() > bucketThreshold) {
+      size *= bucketThreshold;
+    }
+    final buckets = <({String prefix, int count})>[];
+    for (var start = range.start; start < range.end; start += size) {
+      final end = start + size < range.end ? start + size : range.end;
+      buckets.add((prefix: '${start + 1}-$end', count: end - start));
+    }
+    return (books: null, buckets: buckets);
+  }
+
+  /// "51-100" back to list indices; anything else is the whole list.
+  static ({int start, int end}) _parseRange(String prefix, int length) {
+    final parts = prefix.split('-');
+    if (parts.length == 2) {
+      final first = int.tryParse(parts[0]);
+      final last = int.tryParse(parts[1]);
+      if (first != null && last != null && first >= 1 && first <= last) {
+        return (
+          start: (first - 1).clamp(0, length),
+          end: last.clamp(0, length),
+        );
+      }
+    }
+    return (start: 0, end: length);
+  }
+
+  /// Every book in the library in the order the car sort setting asks for,
+  /// plus that sort so the caller groups them to match.
+  Future<({List<AutoBookEntry> books, String sort})> fetchSortedBooks(
+      String libraryId) async {
+    final all = await fetchAllBooks(libraryId);
+    final sort = await PlayerSettings.getCarBookSort();
+    final reverse = await PlayerSettings.getCarBookSortReverse();
+    var books = all;
+    if (sort == 'author') {
+      books = [...all]
+        ..sort((a, b) {
+          final byAuthor = _normTitle(a.author).compareTo(_normTitle(b.author));
+          return byAuthor != 0
+              ? byAuthor
+              : _normTitle(a.title).compareTo(_normTitle(b.title));
+        });
+    } else if (sort == 'added') {
+      books = [...all]
+        ..sort((a, b) => (b.addedAt ?? 0).compareTo(a.addedAt ?? 0));
+    }
+    if (reverse) books = books.reversed.toList();
+    return (books: books, sort: sort);
   }
 
   /// Flatten the recursive prefix tree into a single ordered list of LEAF
@@ -1457,10 +1742,12 @@ class AndroidAutoService {
   /// recursive push drilldown isn't possible: CarPlay caps the navigation
   /// stack (~5 templates), so we show one bucket level then the books instead
   /// of pushing a template per letter the way Android Auto can.
-  List<({String prefix, int count})> flattenedBookBuckets(List<AutoBookEntry> all) {
+  List<({String prefix, int count})> flattenedBookBuckets(
+      List<AutoBookEntry> all,
+      {String sort = 'title'}) {
     final out = <({String prefix, int count})>[];
     void walk(String prefix) {
-      final level = resolveBrowseLevel(all, prefix);
+      final level = resolveBrowseLevel(all, prefix, sort: sort);
       if (level.books != null) {
         if (level.books!.isNotEmpty) {
           out.add((prefix: prefix, count: level.books!.length));
@@ -1478,15 +1765,22 @@ class AndroidAutoService {
 
   /// All books whose title falls under [prefix] (a leaf bucket from
   /// [flattenedBookBuckets]). Empty prefix = the whole library.
-  List<AutoBookEntry> booksForPrefix(List<AutoBookEntry> all, String prefix) {
+  List<AutoBookEntry> booksForPrefix(List<AutoBookEntry> all, String prefix,
+      {String sort = 'title'}) {
     if (prefix.isEmpty) return all;
-    return all.where((b) => _normTitle(b.title).startsWith(prefix)).toList();
+    if (sort == 'added') {
+      final range = _parseRange(prefix, all.length);
+      return all.sublist(range.start, range.end);
+    }
+    return all
+        .where((b) => _normTitle(_bucketText(b, sort)).startsWith(prefix))
+        .toList();
   }
 
   /// Android Auto children for a books browse level at [prefix] (empty = top).
   Future<List<MediaItem>> _fetchBooksAtPrefix(String libraryId, String prefix) async {
-    final all = await fetchAllBooks(libraryId);
-    final level = resolveBrowseLevel(all, prefix);
+    final sorted = await fetchSortedBooks(libraryId);
+    final level = resolveBrowseLevel(sorted.books, prefix, sort: sorted.sort);
     final books = level.books;
     if (books != null) {
       return books.map((e) => e.toMediaItem()).toList();
@@ -1554,6 +1848,110 @@ class AndroidAutoService {
     return [];
   }
 
+  // Collections and playlists come back with their books already expanded,
+  // so the list fetch holds everything a drilldown needs. Keyed 'c:<id>' and
+  // 'p:<id>'.
+  final Map<String, List<AutoBookEntry>> _groupEntries = {};
+
+  /// Collections in a library, in server order, with how many playable books
+  /// each holds.
+  Future<List<({String id, String name, int count})>> fetchCollectionsData(
+      String libraryId) async {
+    final api = await getApi();
+    if (api == null) return [];
+    final list = await api.getLibraryCollections(libraryId) ?? const [];
+    final out = <({String id, String name, int count})>[];
+    for (final c in list.whereType<Map<String, dynamic>>()) {
+      final id = c['id'] as String?;
+      if (id == null) continue;
+      final books = _collectionEntries(c, api);
+      _groupEntries['c:$id'] = books;
+      out.add((id: id, name: c['name'] as String? ?? 'Collection', count: books.length));
+    }
+    return out;
+  }
+
+  Future<List<AutoBookEntry>> fetchCollectionBooksData(String collectionId) async {
+    final cached = _groupEntries['c:$collectionId'];
+    if (cached != null) return cached;
+    final api = await getApi();
+    if (api == null) return [];
+    final collection = await api.getCollection(collectionId);
+    if (collection == null) return [];
+    return _groupEntries['c:$collectionId'] = _collectionEntries(collection, api);
+  }
+
+  List<AutoBookEntry> _collectionEntries(Map<String, dynamic> c, ApiService api) =>
+      ((c['books'] as List<dynamic>?) ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map((b) => _libraryItemToEntry(b, api))
+          .whereType<AutoBookEntry>()
+          .toList();
+
+  /// The user's playlists in a library, in server order.
+  Future<List<({String id, String name, int count})>> fetchPlaylistsData(
+      String libraryId) async {
+    final api = await getApi();
+    if (api == null) return [];
+    final list = await api.getLibraryPlaylists(libraryId) ?? const [];
+    final out = <({String id, String name, int count})>[];
+    for (final p in list.whereType<Map<String, dynamic>>()) {
+      final id = p['id'] as String?;
+      if (id == null) continue;
+      final items = _playlistEntries(p, api);
+      _groupEntries['p:$id'] = items;
+      out.add((id: id, name: p['name'] as String? ?? 'Playlist', count: items.length));
+    }
+    return out;
+  }
+
+  Future<List<AutoBookEntry>> fetchPlaylistItemsData(String playlistId) async {
+    final cached = _groupEntries['p:$playlistId'];
+    if (cached != null) return cached;
+    final api = await getApi();
+    if (api == null) return [];
+    final playlist = await api.getPlaylist(playlistId);
+    if (playlist == null) return [];
+    return _groupEntries['p:$playlistId'] = _playlistEntries(playlist, api);
+  }
+
+  /// Playlist entries can be whole books or single podcast episodes.
+  List<AutoBookEntry> _playlistEntries(Map<String, dynamic> p, ApiService api) {
+    final out = <AutoBookEntry>[];
+    for (final item in ((p['items'] as List<dynamic>?) ?? const [])
+        .whereType<Map<String, dynamic>>()) {
+      final libraryItem = item['libraryItem'] as Map<String, dynamic>?;
+      if (libraryItem == null) continue;
+      final episode = item['episode'] as Map<String, dynamic>?;
+      if (episode == null) {
+        final entry = _libraryItemToEntry(libraryItem, api);
+        if (entry != null) out.add(entry);
+        continue;
+      }
+      final showId = libraryItem['id'] as String?;
+      final episodeId = episode['id'] as String? ?? item['episodeId'] as String?;
+      if (showId == null || episodeId == null) continue;
+      final media = libraryItem['media'] as Map<String, dynamic>?;
+      final metadata = media?['metadata'] as Map<String, dynamic>? ?? {};
+      final audioFile = episode['audioFile'] as Map<String, dynamic>?;
+      out.add(AutoBookEntry(
+        id: '$showId-$episodeId',
+        title: episode['title'] as String? ?? 'Episode',
+        author: metadata['title'] as String? ?? '',
+        duration: ((episode['duration'] ?? audioFile?['duration']) as num?)
+                ?.toDouble() ??
+            0,
+        coverUrl: localCoverUri(showId),
+        chapters: episode['chapters'] as List<dynamic>? ?? const [],
+        episodeId: episodeId,
+        showId: showId,
+        mediaType: 'podcast',
+        libraryId: libraryItem['libraryId'] as String?,
+      ));
+    }
+    return out;
+  }
+
   /// Fetch books in a series, returning raw entries.
   Future<List<AutoBookEntry>> fetchSeriesBooksData(String seriesId, String libraryId) async {
     final api = await getApi();
@@ -1596,10 +1994,12 @@ class AndroidAutoService {
       final allShows = <({String id, String title, String? coverUrl})>[];
       int page = 0;
       const pageSize = 100;
+      final byAdded = await PlayerSettings.getCarPodcastSort() == 'added';
       while (allShows.length < maxItems) {
         final result = await api.getLibraryItems(
           libraryId, page: page, limit: pageSize,
-          sort: 'media.metadata.title', desc: 0,
+          sort: byAdded ? 'addedAt' : 'media.metadata.title',
+          desc: byAdded ? 1 : 0,
         );
         if (result == null) break;
         final results = result['results'] as List<dynamic>? ?? [];
@@ -1639,10 +2039,11 @@ class AndroidAutoService {
       final showTitle = metadata['title'] as String? ?? 'Podcast';
       final episodes = media?['episodes'] as List<dynamic>? ?? [];
       final sorted = List<dynamic>.from(episodes);
+      final oldestFirst = await PlayerSettings.getCarEpisodesOldestFirst();
       sorted.sort((a, b) {
         final aTime = (a['publishedAt'] as num?)?.toInt() ?? 0;
         final bTime = (b['publishedAt'] as num?)?.toInt() ?? 0;
-        return bTime.compareTo(aTime);
+        return oldestFirst ? aTime.compareTo(bTime) : bTime.compareTo(aTime);
       });
       final entries = <AutoBookEntry>[];
       for (final ep in sorted) {
@@ -1741,6 +2142,62 @@ class AndroidAutoService {
     } catch (e) {
       debugPrint('[AutoBrowse] Search error: $e');
       return [];
+    }
+  }
+
+  /// The last book or episode played, as one playable item, from local data
+  /// only so it works with no connection. Same record the cold-start restore
+  /// resumes from, so tapping play on the card plays what the card shows.
+  Future<List<MediaItem>> _recentChildren() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final marker = HomeWidgetService.lastPlayedMarker(prefs);
+      if (marker == null) return const [];
+      final (:itemId, :episodeId) = marker;
+      final key = episodeId != null ? '$itemId-$episodeId' : itemId;
+
+      var title = '';
+      var author = '';
+      final known = findEntry(key);
+      final dl = DownloadService();
+      if (known != null) {
+        title = known.title;
+        author = known.author;
+      } else if (dl.isDownloaded(key)) {
+        final info = dl.getInfo(key);
+        title = info.title ?? '';
+        author = info.author ?? '';
+      }
+      if (title.isEmpty) {
+        // The widget keeps "Author · Book" (or "Show · Episode") under the
+        // chapter title, which is the best a streamed item leaves behind.
+        final subtitle =
+            await HomeWidget.getWidgetData<String>('widget_author') ?? '';
+        final cut = subtitle.indexOf(' · ');
+        if (cut > 0) {
+          author = subtitle.substring(0, cut);
+          title = subtitle.substring(cut + 3);
+        } else {
+          title = subtitle;
+        }
+      }
+      if (title.isEmpty) return const [];
+      final cover = Uri.tryParse(localCoverUri(itemId));
+      debugPrint('[AutoBrowse] Recent for media resumption: $key "$title"');
+      return [
+        MediaItem(
+          id: AutoMediaIds.itemId(key),
+          title: title,
+          artist: author,
+          album: title,
+          artUri: cover,
+          playable: true,
+          extras: cover != null ? {'artUri': cover.toString()} : null,
+        ),
+      ];
+    } catch (e) {
+      debugPrint('[AutoBrowse] Recent for media resumption failed: $e');
+      return const [];
     }
   }
 

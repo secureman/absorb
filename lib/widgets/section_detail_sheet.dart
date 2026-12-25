@@ -1,9 +1,11 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
+    show ImageRenderMethodForWeb;
 import '../l10n/app_localizations.dart';
+import 'adaptive_modal.dart';
 import 'cover_badges.dart';
 import '../services/wording.dart';
 import '../providers/library_provider.dart';
@@ -12,9 +14,11 @@ import '../services/download_service.dart';
 import 'book_detail_sheet.dart';
 import 'books_sheet_shared.dart' show coverGridCount;
 import 'episode_detail_sheet.dart';
-import 'overlay_toast.dart';
+import 'absorb_placement.dart';
 import 'swipe_action.dart';
 import 'stackable_sheet.dart';
+import '../utils/local_path.dart';
+import 'book_details_card.dart';
 
 /// Open the right detail sheet for a section entity: episode detail for
 /// podcast entries (which carry a `recentEpisode`), book detail otherwise.
@@ -58,6 +62,7 @@ class SectionDetailSheet extends StatefulWidget {
     showStackableSheet(
       context: context,
       useSafeArea: true,
+      card: true,
       showHandle: true,
       maxChildSize: 0.95,
       builder: (context, scrollController) => SectionDetailSheet(
@@ -98,11 +103,10 @@ class _SectionDetailSheetState extends State<SectionDetailSheet> {
     final l = AppLocalizations.of(context)!;
 
     return Column(children: [
-      // Header
-      Padding(
+      SheetHeader(child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
         child: Row(children: [
-          Icon(widget.icon, size: 20, color: cs.primary),
+          Icon(widget.icon, size: 20, color: cs.onSurfaceVariant),
           const SizedBox(width: 10),
           Expanded(
             child: Text(widget.title,
@@ -120,7 +124,7 @@ class _SectionDetailSheetState extends State<SectionDetailSheet> {
             ),
           ),
         ]),
-      ),
+      )),
       const SizedBox(height: 4),
       Expanded(
         child: _gridView
@@ -159,6 +163,8 @@ class _SectionDetailSheetState extends State<SectionDetailSheet> {
         final isFinished = episodeId != null
             ? (lib.getEpisodeProgressData(itemId, episodeId)?['isFinished'] == true)
             : (lib.getProgressData(itemId)?['isFinished'] == true);
+        final isSkimmed =
+            episodeId == null && lib.getProgressData(itemId)?['skimmed'] == true;
         final isDownloaded = DownloadService()
             .isDownloaded(episodeId != null ? '$itemId-$episodeId' : itemId);
         final isOnAbsorbing = lib.isOnAbsorbingList(itemId);
@@ -180,13 +186,13 @@ class _SectionDetailSheetState extends State<SectionDetailSheet> {
                   AspectRatio(
                     aspectRatio: widget.coverAspectRatio,
                     child: Stack(children: [
-                      Positioned.fill(child: _cover(coverUrl, lib, cs)),
+                      Positioned.fill(child: coverToGrowFrom(item, radius: 14, _cover(coverUrl, lib, cs))),
                       if (isExplicit) _explicitBadge(l),
                       if (progress > 0 && !isFinished) _progressBar(cs, progress),
                       if (isFinished || isDownloaded)
                         Positioned(
                           left: 0, right: 0, bottom: 0,
-                          child: CoverStateBadges(isDownloaded: isDownloaded, isFinished: isFinished),
+                          child: CoverStateBadges(isDownloaded: isDownloaded, isFinished: isFinished, isSkimmed: isSkimmed),
                         ),
                     ]),
                   ),
@@ -228,13 +234,9 @@ class _SectionDetailSheetState extends State<SectionDetailSheet> {
                   icon: Icons.add_circle_outline_rounded,
                   color: cs.primary,
                   onTrigger: () async {
-                    await lib.addToAbsorbingQueue(itemId);
-                    lib.absorbingItemCache[itemId] = Map<String, dynamic>.from(item);
-                    HapticFeedback.mediumImpact();
-                    if (context.mounted) {
-                      showOverlayToast(context, Wording.of(context).sectionDetailAddedToAbsorbing(title),
-                          icon: Icons.add_circle_outline_rounded);
-                    }
+                    await addToAbsorbingWithPicker(context, itemId,
+                        item: item,
+                        addedToast: Wording.of(context).sectionDetailAddedToAbsorbing(title));
                   },
                 ),
           child: card,
@@ -254,8 +256,8 @@ class _SectionDetailSheetState extends State<SectionDetailSheet> {
           .copyWith(bottom: 40),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: coverGridCount(context),
-        mainAxisSpacing: 12,
-        crossAxisSpacing: 12,
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
         childAspectRatio: childAspectRatio,
       ),
       itemCount: widget.entities.length,
@@ -280,6 +282,8 @@ class _SectionDetailSheetState extends State<SectionDetailSheet> {
         final isFinished = episodeId != null
             ? (lib.getEpisodeProgressData(itemId, episodeId)?['isFinished'] == true)
             : (lib.getProgressData(itemId)?['isFinished'] == true);
+        final isSkimmed =
+            episodeId == null && lib.getProgressData(itemId)?['skimmed'] == true;
         final isDownloaded = DownloadService()
             .isDownloaded(episodeId != null ? '$itemId-$episodeId' : itemId);
 
@@ -293,14 +297,14 @@ class _SectionDetailSheetState extends State<SectionDetailSheet> {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(10),
                   child: Stack(children: [
-                    Positioned.fill(child: _cover(coverUrl, lib, cs)),
+                    Positioned.fill(child: coverToGrowFrom(item, radius: 10, _cover(coverUrl, lib, cs))),
                     if (isExplicit) _explicitBadge(l),
                     if (progress > 0 && !isFinished)
                       _progressBar(cs, progress),
                     if (isFinished || isDownloaded)
                       Positioned(
                         left: 0, right: 0, bottom: 0,
-                        child: CoverStateBadges(isDownloaded: isDownloaded, isFinished: isFinished),
+                        child: CoverStateBadges(isDownloaded: isDownloaded, isFinished: isFinished, isSkimmed: isSkimmed),
                       ),
                   ]),
                 ),
@@ -328,11 +332,11 @@ class _SectionDetailSheetState extends State<SectionDetailSheet> {
 
   Widget _cover(String? coverUrl, LibraryProvider lib, ColorScheme cs) {
     if (coverUrl == null) return _placeholder(cs);
-    if (coverUrl.startsWith('/')) {
+    if (isLocalFilePath(coverUrl)) {
       return Image.file(File(coverUrl), fit: BoxFit.cover,
           errorBuilder: (_, __, ___) => _placeholder(cs));
     }
-    return CachedNetworkImage(
+    return CachedNetworkImage(imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet, 
       imageUrl: coverUrl, fit: BoxFit.cover,
       httpHeaders: lib.mediaHeaders,
       placeholder: (_, __) => _placeholder(cs),

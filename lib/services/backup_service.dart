@@ -2,10 +2,12 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../utils/episode_key.dart';
+import '../widgets/reduce_motion.dart';
 import '../widgets/nav_hold_options.dart'
     show navHoldTabs, navHoldPrefKey, navHoldMenuPrefKey;
 import 'audio_player_service.dart';
 import 'reader_font_service.dart';
+import 'saved_words.dart';
 import 'scoped_prefs.dart';
 import 'sleep_timer_service.dart';
 import 'user_account_service.dart';
@@ -30,6 +32,8 @@ class BackupService {
       'cardScrubberMode': (await PlayerSettings.getCardScrubberMode()).name,
       'showBookSlider': await PlayerSettings.getShowBookSlider(),
       'speedAdjustedTime': await PlayerSettings.getSpeedAdjustedTime(),
+      'keepScreenOnPlayer': await PlayerSettings.getKeepScreenOnInPlayer(),
+      'keepScreenOnCarMode': await PlayerSettings.getKeepScreenOnInCarMode(),
       'forwardSkip': await PlayerSettings.getForwardSkip(),
       'backSkip': await PlayerSettings.getBackSkip(),
       'longSkipButtons': await PlayerSettings.getLongSkipButtons(),
@@ -45,6 +49,7 @@ class BackupService {
       'sleepChime': await PlayerSettings.getSleepChime(),
       'sleepChimeVolume': await PlayerSettings.getSleepChimeVolume(),
       'hideEbookOnly': await PlayerSettings.getHideEbookOnly(),
+      'homeCardsOpenDetails': await PlayerSettings.getHomeCardsOpenDetails(),
       'collapseSeries': await PlayerSettings.getCollapseSeries(),
       'librarySort': await PlayerSettings.getLibrarySort(),
       'librarySortAsc': await PlayerSettings.getLibrarySortAsc(),
@@ -56,24 +61,33 @@ class BackupService {
       'loggingEnabled': await PlayerSettings.getLoggingEnabled(),
       'fullScreenPlayer': await PlayerSettings.getFullScreenPlayer(),
       'themeMode': await PlayerSettings.getThemeMode(),
-      'cardButtonOrder': await PlayerSettings.getCardButtonOrder(),
+      'cardButtonOrder': await PlayerSettings.getCardButtonOrderForBackup(),
       'rollingDownloadCount': await PlayerSettings.getRollingDownloadCount(),
       'rollingDownloadDeleteFinished': await PlayerSettings.getRollingDownloadDeleteFinished(),
+      'deleteFinishedElsewhere': await PlayerSettings.getDeleteFinishedElsewhere(),
       'queueAutoDownload': await PlayerSettings.getQueueAutoDownload(),
       'mergeAbsorbingLibraries': await PlayerSettings.getMergeAbsorbingLibrariesRaw(),
       'podcastTabEnabled': await PlayerSettings.getPodcastTabEnabled(),
+      'statsTabShown': await PlayerSettings.getStatsTabShown(),
       'podcastTabLibraryId': await PlayerSettings.getPodcastTabLibraryId(),
       'episodeNotifIntervalMinutes': await PlayerSettings.getEpisodeNotifIntervalMinutes(),
       'maxConcurrentDownloads': await PlayerSettings.getMaxConcurrentDownloads(),
       'colorSource': await PlayerSettings.getColorSource(),
       'flatBackground': await PlayerSettings.getFlatBackground(),
+      'tonalBackground': await PlayerSettings.getTonalBackground(),
+      'tonalStrength': await PlayerSettings.getTonalStrength(),
       'manualSeedColor': await PlayerSettings.getManualSeedColor(),
+      'manualSeedWallpaper': await PlayerSettings.getManualSeedWallpaper(),
       'gradientIntensity': await PlayerSettings.getGradientIntensity(),
       'useColorEverywhere': await PlayerSettings.getUseColorEverywhere(),
-      'snappyTransitions': await PlayerSettings.getSnappyTransitions(),
+      'trueCoverColors': await PlayerSettings.getTrueCoverColors(),
+      'motionLevel': (await PlayerSettings.getMotionLevel()).name,
+      'snappyTransitions': await PlayerSettings.getMotionLevel() == MotionLevel.off,
+      'haptics': await PlayerSettings.getHaptics(),
       'bookmarkSort': await PlayerSettings.getBookmarkSort(),
       'autoDownloadOnStream': await PlayerSettings.getAutoDownloadOnStream(),
       'notificationChapterProgress': await PlayerSettings.getNotificationChapterProgress(),
+      'nowPlayingLayout': await PlayerSettings.getNowPlayingLayout(),
       'sleepTimerMinutes': await PlayerSettings.getSleepTimerMinutes(),
       'sleepTimerChapters': await PlayerSettings.getSleepTimerChapters(),
       'streamingCacheSizeMb': await PlayerSettings.getStreamingCacheSizeMb(),
@@ -91,11 +105,18 @@ class BackupService {
       'cardMoreInline': await PlayerSettings.getCardMoreInline(),
       'rectangleCovers': await PlayerSettings.getRectangleCovers(),
       'coverSize': await PlayerSettings.getCoverSize(),
+      'cardButtonFill': await PlayerSettings.getCardButtonFill(),
+      'cardButtonShape': await PlayerSettings.getCardButtonShape(),
+      'bookBarChapterMarks': await PlayerSettings.getBookBarChapterMarks(),
+      'chapterButtonsOnBar': await PlayerSettings.getChapterButtonsOnBar(),
+      'cardTitleUnderCover': await PlayerSettings.getCardTitleUnderCover(),
+      'cardControlShapes': await PlayerSettings.getCardControlShapes(),
       'coverPlayButton': await PlayerSettings.getCoverPlayButton(),
       'whenFinished': await PlayerSettings.getWhenFinished(),
       'sleepRewindSeconds': await PlayerSettings.getSleepRewindSeconds(),
       'sleepTimerTab': await PlayerSettings.getSleepTimerTab(),
       'sheetGridView': await PlayerSettings.getSheetGridView(),
+      'libraryListView': await PlayerSettings.getLibraryListView(),
       'sheetCollapseSeries': await PlayerSettings.getSheetCollapseSeries(),
       'skipChapterBarrier': await PlayerSettings.getSkipChapterBarrier(),
       'audibleRegion': await PlayerSettings.getAudibleRegion(),
@@ -109,6 +130,7 @@ class BackupService {
       'sectionGridView': await PlayerSettings.getSectionGridView(),
       'collapseBookSeries': await PlayerSettings.getCollapseBookSeries(),
       'showExplicitBadge': await PlayerSettings.getShowExplicitBadge(),
+      'showEbookBadge': await PlayerSettings.getShowEbookBadge(),
       'includePreReleases': await PlayerSettings.getIncludePreReleases(),
       'language': await PlayerSettings.getLanguage(),
       'showUpNextLabel': await PlayerSettings.getShowUpNextLabel(),
@@ -123,6 +145,7 @@ class BackupService {
       'progressTextScale': await PlayerSettings.getProgressTextScale(),
       'lockPortrait': await PlayerSettings.getLockPortrait(),
       'autoSeriesDownloadDefault': await PlayerSettings.getAutoSeriesDownloadDefault(),
+      'autoShowDownloadDefault': await PlayerSettings.getAutoShowDownloadDefault(),
       'statsGoalDailyMinutes': await PlayerSettings.getStatsGoalMinutesFor('daily'),
       'statsGoalWeeklyMinutes': await PlayerSettings.getStatsGoalMinutesFor('weekly'),
       'statsGoalMonthlyMinutes': await PlayerSettings.getStatsGoalMinutesFor('monthly'),
@@ -132,6 +155,44 @@ class BackupService {
       'statsChartRange': await PlayerSettings.getStatsChartRange(),
       'statsSectionOrder': await PlayerSettings.getStatsSectionOrder(),
       'statsHiddenSections': await PlayerSettings.getStatsHiddenSections(),
+      'materialExpressive': await PlayerSettings.getMaterialExpressive(),
+      'liquidGlassNav': await PlayerSettings.getLiquidGlassNav(),
+      'cardSwipeStyle': await PlayerSettings.getCardSwipeStyle(),
+      'bookshelfCoverSize': await PlayerSettings.getBookshelfCoverSize(),
+      'showAudibleRating': await PlayerSettings.getShowAudibleRating(),
+      'showSubtitles': await PlayerSettings.getShowSubtitles(),
+      'keepPlayingWithOtherApps': await PlayerSettings.getKeepPlayingWithOtherApps(),
+      'duckBriefInterruptions': await PlayerSettings.getDuckBriefInterruptions(),
+      'autoplayOnCarConnect': await PlayerSettings.getAutoplayOnCarConnect(),
+      'castThroughPhone': await PlayerSettings.getCastThroughPhone(),
+      'mp3IndexSeeking': await PlayerSettings.getMp3IndexSeeking(),
+      'deleteFromFileSystem': await PlayerSettings.getDeleteFromFileSystem(),
+      'carBookSort': await PlayerSettings.getCarBookSort(),
+      'carBookSortReverse': await PlayerSettings.getCarBookSortReverse(),
+      'carPodcastSort': await PlayerSettings.getCarPodcastSort(),
+      'carEpisodesOldestFirst': await PlayerSettings.getCarEpisodesOldestFirst(),
+      'carGroupContinue': await PlayerSettings.getCarGroupContinue(),
+      'listsSort': await PlayerSettings.getListsSort(),
+      'listsSortAsc': await PlayerSettings.getListsSortAsc(),
+      'libraryTab': await PlayerSettings.getLibraryTab(),
+      'podcastView': await PlayerSettings.getPodcastView(),
+      'syncReadingListening': await PlayerSettings.getSyncReadingListening(),
+      'findInAudiobookAfter': await PlayerSettings.getFindInAudiobookAfter(),
+      'readAlongColor': await PlayerSettings.getReadAlongColor(),
+      'readAlongMode': await PlayerSettings.getReadAlongMode(),
+      'readAlongStyle': await PlayerSettings.getReadAlongStyle(),
+      'readAlongAsReading': await PlayerSettings.getReadAlongAsReading(),
+      'lyricsFontSize': await PlayerSettings.getLyricsFontSize(),
+      'readAlongInReader': await PlayerSettings.getReadAlongInReader(),
+      'transcriptionEnabled': await PlayerSettings.getTranscriptionEnabled(),
+      'transcriptionWindowSeconds': await PlayerSettings.getTranscriptionWindowSeconds(),
+      'transcriptOffset': await PlayerSettings.getTranscriptOffsetMs(bluetooth: false),
+      'transcriptOffsetBt': await PlayerSettings.getTranscriptOffsetMs(bluetooth: true),
+      'ereaderAutoScrollWpm': await PlayerSettings.getEreaderAutoScrollWpm(),
+      'ereaderAutoScrollSleepMinutes': await PlayerSettings.getEreaderAutoScrollSleepMinutes(),
+      'ereaderTranslateWith': await PlayerSettings.getEreaderTranslateWith(),
+      'statsTimeSaved': await PlayerSettings.getStatsTimeSaved(),
+      'statsTimeSavedSince': (await PlayerSettings.getStatsTimeSavedSince())?.millisecondsSinceEpoch,
     };
 
     // AutoRewind (scoped)
@@ -176,8 +237,19 @@ class BackupService {
     for (final key in prefs.getKeys()) {
       if (key.startsWith(speedPrefix)) {
         final itemId = key.substring(speedPrefix.length);
-        final speed = prefs.getDouble(key);
-        if (speed != null) bookSpeeds[itemId] = speed;
+        // Read loosely: the browser store hands a whole number back as an int.
+        final speed = prefs.get(key);
+        if (speed is num) bookSpeeds[itemId] = speed.toDouble();
+      }
+    }
+
+    // Per-book sleep timer rewind (scoped)
+    final bookSleepRewinds = <String, int>{};
+    final sleepRewindPrefix = scope.isNotEmpty ? '$scope:sleepRewind_' : 'sleepRewind_';
+    for (final key in prefs.getKeys()) {
+      if (key.startsWith(sleepRewindPrefix)) {
+        final seconds = prefs.getInt(key);
+        if (seconds != null) bookSleepRewinds[key.substring(sleepRewindPrefix.length)] = seconds;
       }
     }
 
@@ -270,13 +342,15 @@ class BackupService {
         if (!key.startsWith(fullPrefix)) continue;
         final libraryId = key.substring(fullPrefix.length);
         final value = prefs.get(key);
-        if (value is! String && value is! int) continue;
+        if (value is! String && value is! int && value is! double) continue;
         librarySettings.putIfAbsent(libraryId, () => {})[field] = value;
       }
     }
     collectLibrarySetting('rectangleCovers_', 'coverShape');
     collectLibrarySetting('skipOverrideForward_', 'skipForward');
     collectLibrarySetting('skipOverrideBack_', 'skipBack');
+    collectLibrarySetting('speedOverride_', 'speed');
+    collectLibrarySetting('showSubtitles_', 'showSubtitles');
 
     // Per-item metadata overrides (scoped, keyed by itemId)
     final metadataOverrides = <String, String>{};
@@ -310,6 +384,7 @@ class BackupService {
     // Ebook annotations (scoped, keyed by itemId). Highlights, bookmarks and
     // their notes live only on-device (ABS has no ebook annotation API), so
     // the backup is their only way to survive a reinstall.
+    final savedWords = await ScopedPrefs.getString(SavedWords.prefsKey);
     final ebookAnnotations = <String, String>{};
     final annotPrefix = '${scopePrefix}ebook_annotations_';
     for (final key in prefs.getKeys()) {
@@ -323,11 +398,13 @@ class BackupService {
     final ereader = <String, dynamic>{
       'fontSize': await ScopedPrefs.getInt('ereader_fontSize'),
       'lineHeight': await ScopedPrefs.getDouble('ereader_lineHeight'),
+      'alignLeft': await ScopedPrefs.getBool('ereader_alignLeft'),
       'marginH': await ScopedPrefs.getInt('ereader_margin_h'),
       'marginV': await ScopedPrefs.getInt('ereader_margin_v'),
       'spread': await ScopedPrefs.getInt('ereader_spread'),
       'theme': await ScopedPrefs.getString('ereader_theme'),
       'font': await ScopedPrefs.getString('ereader_font'),
+      'barAction': await ScopedPrefs.getString('ereader_bar_action'),
       'volumeNav': await PlayerSettings.getEreaderVolumeNav(),
       'volumeNavWhilePlaying': await PlayerSettings.getEreaderVolumeNavWhilePlaying(),
     };
@@ -361,6 +438,7 @@ class BackupService {
     collectPodcast('podcast_sort_mode_', 'sortMode', (k) => prefs.getString(k));
     collectPodcast('podcast_hide_finished_', 'hideFinished', (k) => prefs.getBool(k));
     collectPodcast('podcast_advance_dir_', 'advanceDir', (k) => prefs.getString(k));
+    collectPodcast('podcast_new_ep_pos_', 'newEpisodePosition', (k) => prefs.getString(k));
 
     // Custom download path (GLOBAL)
     final customDownloadPath = prefs.getString('custom_download_path');
@@ -408,6 +486,7 @@ class BackupService {
       'autoSleep': autoSleep,
       'equalizer': equalizer,
       'bookSpeeds': bookSpeeds,
+      if (bookSleepRewinds.isNotEmpty) 'bookSleepRewinds': bookSleepRewinds,
       'offlineMode': offlineMode,
       'notes': notes,
       'savedEbooks': savedEbooks,
@@ -439,12 +518,16 @@ class BackupService {
       'metadataOverrides': metadataOverrides,
       'ebookAnnotations': ebookAnnotations,
       'podcastBookmarks': podcastBookmarks,
+      if (savedWords != null) 'savedWords': savedWords,
       'ereader': ereader,
       if (navHold.isNotEmpty) 'navHold': navHold,
       'podcastPrefs': podcastPrefs,
       'customDownloadPath': customDownloadPath,
       if (settingsSync.isNotEmpty) 'settingsSync': settingsSync,
       'accounts': accounts,
+      // Which of them everything above belongs to. It is not always the
+      // first: switching accounts leaves the list in sign-in order.
+      if (accounts != null && scope.isNotEmpty) 'activeAccount': scope,
       'customHeaders': customHeaders,
     };
   }
@@ -492,15 +575,24 @@ class BackupService {
     // when we write settings below. saveAccount() sets the active scope key.
     final accounts = data['accounts'] as List<dynamic>?;
     if (accounts != null) {
-      // saveAccount inserts at the front. Restore in reverse so the backup's
-      // first (active) account stays first and owns the scoped settings below.
-      for (final a in accounts.reversed) {
-        final map = a as Map<String, dynamic>;
-        await UserAccountService().saveAccount(SavedAccount.fromJson(
-          map,
-          legacyCustomHeaders: restoredCustomHeaders,
-        ));
+      // saveAccount inserts at the front and makes the account active.
+      // Restore in reverse so the list keeps its order, with the account the
+      // backup was made on last: it ends up first and active, and owns the
+      // scoped settings below. Older backups do not say which one that was,
+      // and their first account is taken.
+      final madeOn = data['activeAccount'] as String?;
+      final restored = [
+        for (final a in accounts.reversed)
+          SavedAccount.fromJson(a as Map<String, dynamic>, legacyCustomHeaders: restoredCustomHeaders),
+      ];
+      final owner = restored.where((a) => a.scopeKey == madeOn).firstOrNull;
+      for (final account in restored) {
+        if (!identical(account, owner)) await UserAccountService().saveAccount(account);
       }
+      if (owner != null) await UserAccountService().saveAccount(owner);
+      // Restored while signed in, the settings belong to the account that is
+      // signed in, which need not be the backup's first one.
+      await UserAccountService().alignScopeWithSession();
     }
 
     // Custom headers (restore early, before any API calls)
@@ -534,6 +626,8 @@ class BackupService {
       await PlayerSettings.setShowBookSlider(s['showBookSlider'] as bool);
     }
     if (s['speedAdjustedTime'] != null) PlayerSettings.setSpeedAdjustedTime(s['speedAdjustedTime'] as bool);
+    if (s['keepScreenOnPlayer'] != null) PlayerSettings.setKeepScreenOnInPlayer(s['keepScreenOnPlayer'] as bool);
+    if (s['keepScreenOnCarMode'] != null) PlayerSettings.setKeepScreenOnInCarMode(s['keepScreenOnCarMode'] as bool);
     if (s['forwardSkip'] != null) PlayerSettings.setForwardSkip(s['forwardSkip'] as int);
     if (s['backSkip'] != null) PlayerSettings.setBackSkip(s['backSkip'] as int);
     if (s['shakeMode'] != null) PlayerSettings.setShakeMode(s['shakeMode'] as String);
@@ -550,6 +644,7 @@ class BackupService {
     if (s['sleepChime'] != null) PlayerSettings.setSleepChime(s['sleepChime'] as bool);
     if (s['sleepChimeVolume'] != null) PlayerSettings.setSleepChimeVolume((s['sleepChimeVolume'] as num).toDouble());
     if (s['hideEbookOnly'] != null) PlayerSettings.setHideEbookOnly(s['hideEbookOnly'] as bool);
+    if (s['homeCardsOpenDetails'] != null) PlayerSettings.setHomeCardsOpenDetails(s['homeCardsOpenDetails'] as bool);
     if (s['collapseSeries'] != null) PlayerSettings.setCollapseSeries(s['collapseSeries'] as bool);
     if (s['librarySort'] != null) PlayerSettings.setLibrarySort(s['librarySort'] as String);
     if (s['librarySortAsc'] != null) PlayerSettings.setLibrarySortAsc(s['librarySortAsc'] as bool);
@@ -568,6 +663,7 @@ class BackupService {
     }
     if (s['rollingDownloadCount'] != null) PlayerSettings.setRollingDownloadCount(s['rollingDownloadCount'] as int);
     if (s['rollingDownloadDeleteFinished'] != null) PlayerSettings.setRollingDownloadDeleteFinished(s['rollingDownloadDeleteFinished'] as bool);
+    if (s['deleteFinishedElsewhere'] is bool) PlayerSettings.setDeleteFinishedElsewhere(s['deleteFinishedElsewhere'] as bool);
     if (s['queueAutoDownload'] != null) PlayerSettings.setQueueAutoDownload(s['queueAutoDownload'] as bool);
     if (s['mergeAbsorbingLibraries'] != null) PlayerSettings.setMergeAbsorbingLibraries(s['mergeAbsorbingLibraries'] as bool);
     if (s['podcastTabLibraryId'] != null) {
@@ -582,17 +678,28 @@ class BackupService {
         s['podcastTabEnabled'] as bool,
       );
     }
+    if (s['statsTabShown'] != null) PlayerSettings.setStatsTabShown(s['statsTabShown'] as bool);
     if (s['episodeNotifIntervalMinutes'] != null) PlayerSettings.setEpisodeNotifIntervalMinutes(s['episodeNotifIntervalMinutes'] as int);
     if (s['maxConcurrentDownloads'] != null) PlayerSettings.setMaxConcurrentDownloads(s['maxConcurrentDownloads'] as int);
     if (s['colorSource'] != null) PlayerSettings.setColorSource(s['colorSource'] as String);
     if (s['flatBackground'] != null) PlayerSettings.setFlatBackground(s['flatBackground'] as bool);
+    if (s['tonalBackground'] is bool) PlayerSettings.setTonalBackground(s['tonalBackground'] as bool);
+    if (s['tonalStrength'] is num) PlayerSettings.setTonalStrength((s['tonalStrength'] as num).toDouble().clamp(0.0, 1.0));
     if (s['manualSeedColor'] != null) PlayerSettings.setManualSeedColor(s['manualSeedColor'] as int);
+    if (s['manualSeedWallpaper'] is bool) PlayerSettings.setManualSeedWallpaper(s['manualSeedWallpaper'] as bool);
     if (s['gradientIntensity'] != null) PlayerSettings.setGradientIntensity((s['gradientIntensity'] as num).toDouble());
     if (s['useColorEverywhere'] != null) PlayerSettings.setUseColorEverywhere(s['useColorEverywhere'] as bool);
-    if (s['snappyTransitions'] != null) PlayerSettings.setSnappyTransitions(s['snappyTransitions'] as bool);
+    if (s['trueCoverColors'] is bool) PlayerSettings.setTrueCoverColors(s['trueCoverColors'] as bool);
+    if (s['motionLevel'] is String) {
+      await PlayerSettings.setMotionLevel(MotionLevel.fromName(s['motionLevel'] as String));
+    } else if (s['snappyTransitions'] is bool) {
+      await PlayerSettings.setMotionLevel(s['snappyTransitions'] as bool ? MotionLevel.off : MotionLevel.normal);
+    }
+    if (s['haptics'] is bool) PlayerSettings.setHaptics(s['haptics'] as bool);
     if (s['bookmarkSort'] != null) PlayerSettings.setBookmarkSort(s['bookmarkSort'] as String);
     if (s['autoDownloadOnStream'] != null) PlayerSettings.setAutoDownloadOnStream(s['autoDownloadOnStream'] as bool);
     if (s['notificationChapterProgress'] != null) PlayerSettings.setNotificationChapterProgress(s['notificationChapterProgress'] as bool);
+    if (s['nowPlayingLayout'] is String) PlayerSettings.setNowPlayingLayout(s['nowPlayingLayout'] as String);
     if (s['sleepTimerMinutes'] != null) PlayerSettings.setSleepTimerMinutes(s['sleepTimerMinutes'] as int);
     if (s['sleepTimerChapters'] != null) PlayerSettings.setSleepTimerChapters(s['sleepTimerChapters'] as int);
     if (s['streamingCacheSizeMb'] != null) PlayerSettings.setStreamingCacheSizeMb(s['streamingCacheSizeMb'] as int);
@@ -610,10 +717,17 @@ class BackupService {
     if (s['cardMoreInline'] != null) PlayerSettings.setCardMoreInline(s['cardMoreInline'] as bool);
     if (s['rectangleCovers'] != null) PlayerSettings.setRectangleCovers(s['rectangleCovers'] as bool);
     if (s['coverSize'] != null) PlayerSettings.setCoverSize(s['coverSize'] as String);
+    if (s['cardButtonFill'] != null) PlayerSettings.setCardButtonFill(s['cardButtonFill'] as String);
+    if (s['cardButtonShape'] is String) PlayerSettings.setCardButtonShape(s['cardButtonShape'] as String);
+    if (s['bookBarChapterMarks'] is bool) PlayerSettings.setBookBarChapterMarks(s['bookBarChapterMarks'] as bool);
+    if (s['chapterButtonsOnBar'] is bool) PlayerSettings.setChapterButtonsOnBar(s['chapterButtonsOnBar'] as bool);
+    if (s['cardTitleUnderCover'] is bool) PlayerSettings.setCardTitleUnderCover(s['cardTitleUnderCover'] as bool);
+    if (s['cardControlShapes'] is bool) PlayerSettings.setCardControlShapes(s['cardControlShapes'] as bool);
     if (s['coverPlayButton'] != null) PlayerSettings.setCoverPlayButton(s['coverPlayButton'] as bool);
     if (s['sleepRewindSeconds'] != null) PlayerSettings.setSleepRewindSeconds(s['sleepRewindSeconds'] as int);
     if (s['sleepTimerTab'] != null) PlayerSettings.setSleepTimerTab(s['sleepTimerTab'] as int);
     if (s['sheetGridView'] != null) PlayerSettings.setSheetGridView(s['sheetGridView'] as bool);
+    if (s['libraryListView'] is bool) PlayerSettings.setLibraryListView(s['libraryListView'] as bool);
     if (s['sheetCollapseSeries'] != null) PlayerSettings.setSheetCollapseSeries(s['sheetCollapseSeries'] as bool);
     if (s['skipChapterBarrier'] != null) PlayerSettings.setSkipChapterBarrier(s['skipChapterBarrier'] as bool);
     if (s['longSkipButtons'] != null) PlayerSettings.setLongSkipButtons(s['longSkipButtons'] as bool);
@@ -630,6 +744,7 @@ class BackupService {
     if (s['sectionGridView'] != null) await PlayerSettings.setSectionGridView(s['sectionGridView'] as bool);
     if (s['collapseBookSeries'] != null) await PlayerSettings.setCollapseBookSeries(s['collapseBookSeries'] as bool);
     if (s['showExplicitBadge'] != null) await PlayerSettings.setShowExplicitBadge(s['showExplicitBadge'] as bool);
+    if (s['showEbookBadge'] != null) await PlayerSettings.setShowEbookBadge(s['showEbookBadge'] as bool);
     if (s['includePreReleases'] != null) await PlayerSettings.setIncludePreReleases(s['includePreReleases'] as bool);
     if (s['language'] != null) await PlayerSettings.setLanguage(s['language'] as String);
     if (s['showUpNextLabel'] != null) await PlayerSettings.setShowUpNextLabel(s['showUpNextLabel'] as bool);
@@ -645,7 +760,48 @@ class BackupService {
     if (s['mediaControlsSpeedBookmark'] != null) await PlayerSettings.setMediaControlsSpeedBookmark(s['mediaControlsSpeedBookmark'] as bool);
     if (s['progressTextScale'] != null) await PlayerSettings.setProgressTextScale((s['progressTextScale'] as num).toDouble());
     if (s['lockPortrait'] != null) await PlayerSettings.setLockPortrait(s['lockPortrait'] as bool);
+    if (s['materialExpressive'] is bool) await PlayerSettings.setMaterialExpressive(s['materialExpressive'] as bool);
+    if (s['liquidGlassNav'] is bool) await PlayerSettings.setLiquidGlassNav(s['liquidGlassNav'] as bool);
+    if (s['cardSwipeStyle'] is String) await PlayerSettings.setCardSwipeStyle(s['cardSwipeStyle'] as String);
+    if (s['bookshelfCoverSize'] is int) await PlayerSettings.setBookshelfCoverSize(s['bookshelfCoverSize'] as int);
+    if (s['showAudibleRating'] is bool) await PlayerSettings.setShowAudibleRating(s['showAudibleRating'] as bool);
+    if (s['showSubtitles'] is bool) await PlayerSettings.setShowSubtitles(s['showSubtitles'] as bool);
+    if (s['keepPlayingWithOtherApps'] is bool) await PlayerSettings.setKeepPlayingWithOtherApps(s['keepPlayingWithOtherApps'] as bool);
+    if (s['duckBriefInterruptions'] is bool) await PlayerSettings.setDuckBriefInterruptions(s['duckBriefInterruptions'] as bool);
+    if (s['autoplayOnCarConnect'] is bool) await PlayerSettings.setAutoplayOnCarConnect(s['autoplayOnCarConnect'] as bool);
+    if (s['castThroughPhone'] is bool) await PlayerSettings.setCastThroughPhone(s['castThroughPhone'] as bool);
+    if (s['mp3IndexSeeking'] is bool) await PlayerSettings.setMp3IndexSeeking(s['mp3IndexSeeking'] as bool);
+    if (s['deleteFromFileSystem'] is bool) await PlayerSettings.setDeleteFromFileSystem(s['deleteFromFileSystem'] as bool);
+    if (s['carBookSort'] is String) await PlayerSettings.setCarBookSort(s['carBookSort'] as String);
+    if (s['carBookSortReverse'] is bool) await PlayerSettings.setCarBookSortReverse(s['carBookSortReverse'] as bool);
+    if (s['carPodcastSort'] is String) await PlayerSettings.setCarPodcastSort(s['carPodcastSort'] as String);
+    if (s['carEpisodesOldestFirst'] is bool) await PlayerSettings.setCarEpisodesOldestFirst(s['carEpisodesOldestFirst'] as bool);
+    if (s['carGroupContinue'] is bool) await PlayerSettings.setCarGroupContinue(s['carGroupContinue'] as bool);
+    if (s['listsSort'] is String) await PlayerSettings.setListsSort(s['listsSort'] as String);
+    if (s['listsSortAsc'] is bool) await PlayerSettings.setListsSortAsc(s['listsSortAsc'] as bool);
+    if (s['libraryTab'] is int) await PlayerSettings.setLibraryTab(s['libraryTab'] as int);
+    if (s['podcastView'] is int) await PlayerSettings.setPodcastView(s['podcastView'] as int);
+    if (s['syncReadingListening'] is bool) await PlayerSettings.setSyncReadingListening(s['syncReadingListening'] as bool);
+    if (s['findInAudiobookAfter'] is String) await PlayerSettings.setFindInAudiobookAfter(s['findInAudiobookAfter'] as String);
+    if (s['readAlongColor'] is int) await PlayerSettings.setReadAlongColor(s['readAlongColor'] as int);
+    if (s['readAlongMode'] is String) await PlayerSettings.setReadAlongMode(s['readAlongMode'] as String);
+    if (s['readAlongStyle'] is String) await PlayerSettings.setReadAlongStyle(s['readAlongStyle'] as String);
+    if (s['readAlongAsReading'] is bool) await PlayerSettings.setReadAlongAsReading(s['readAlongAsReading'] as bool);
+    if (s['lyricsFontSize'] is num) await PlayerSettings.setLyricsFontSize((s['lyricsFontSize'] as num).toDouble());
+    if (s['readAlongInReader'] is bool) await PlayerSettings.setReadAlongInReader(s['readAlongInReader'] as bool);
+    if (s['transcriptionEnabled'] is bool) await PlayerSettings.setTranscriptionEnabled(s['transcriptionEnabled'] as bool);
+    if (s['transcriptionWindowSeconds'] is int) await PlayerSettings.setTranscriptionWindowSeconds(s['transcriptionWindowSeconds'] as int);
+    if (s['transcriptOffset'] is int) await PlayerSettings.setTranscriptOffsetMs(s['transcriptOffset'] as int, bluetooth: false);
+    if (s['transcriptOffsetBt'] is int) await PlayerSettings.setTranscriptOffsetMs(s['transcriptOffsetBt'] as int, bluetooth: true);
+    if (s['ereaderAutoScrollWpm'] is num) await PlayerSettings.setEreaderAutoScrollWpm((s['ereaderAutoScrollWpm'] as num).toDouble());
+    if (s['ereaderAutoScrollSleepMinutes'] is int) await PlayerSettings.setEreaderAutoScrollSleepMinutes(s['ereaderAutoScrollSleepMinutes'] as int);
+    if (s['ereaderTranslateWith'] is String) await PlayerSettings.setEreaderTranslateWith(s['ereaderTranslateWith'] as String);
+    if (s['statsTimeSaved'] is num && (s['statsTimeSaved'] as num) > 0) {
+      await ScopedPrefs.setDouble('stats_time_saved', (s['statsTimeSaved'] as num).toDouble());
+    }
+    if (s['statsTimeSavedSince'] is int) await ScopedPrefs.setInt('stats_time_saved_since', s['statsTimeSavedSince'] as int);
     if (s['autoSeriesDownloadDefault'] != null) await PlayerSettings.setAutoSeriesDownloadDefault(s['autoSeriesDownloadDefault'] as bool);
+    if (s['autoShowDownloadDefault'] is bool) await PlayerSettings.setAutoShowDownloadDefault(s['autoShowDownloadDefault'] as bool);
     for (final p in PlayerSettings.statsGoalPeriods) {
       final key = 'statsGoal${p[0].toUpperCase()}${p.substring(1)}Minutes';
       if (s[key] != null) await PlayerSettings.setStatsGoalMinutesFor(p, s[key] as int);
@@ -714,6 +870,14 @@ class BackupService {
     if (bookSpeeds != null) {
       for (final entry in bookSpeeds.entries) {
         await PlayerSettings.setBookSpeed(entry.key, (entry.value as num).toDouble());
+      }
+    }
+
+    // Per-book sleep timer rewind (scoped)
+    final bookSleepRewinds = data['bookSleepRewinds'] as Map<String, dynamic>?;
+    if (bookSleepRewinds != null) {
+      for (final entry in bookSleepRewinds.entries) {
+        if (entry.value is int) await PlayerSettings.setBookSleepRewindSeconds(entry.key, entry.value as int);
       }
     }
 
@@ -835,7 +999,15 @@ class BackupService {
     }
     final absorbingOrder = data['absorbingOrder'] as List<dynamic>?;
     if (absorbingOrder != null && absorbingOrder.isNotEmpty) {
-      await ScopedPrefs.setStringList('absorbing_seen_ids', absorbingOrder.cast<String>());
+      final order = absorbingOrder.cast<String>();
+      await ScopedPrefs.setStringList('absorbing_seen_ids', order);
+      // The Absorbing page keeps the card last played on this device in
+      // front of the saved order. An order that arrives with another card in
+      // front was set somewhere else since, and shows as it is.
+      final playedHere = await ScopedPrefs.getString('absorbing_last_finished');
+      if (playedHere != null && playedHere != order.first) {
+        await ScopedPrefs.remove('absorbing_last_finished');
+      }
     }
     final yearHiddenIds = data['yearHiddenIds'] as List<dynamic>?;
     if (yearHiddenIds != null) {
@@ -907,6 +1079,8 @@ class BackupService {
         '${scopePrefix}rectangleCovers_',
         '${scopePrefix}skipOverrideForward_',
         '${scopePrefix}skipOverrideBack_',
+        '${scopePrefix}speedOverride_',
+        '${scopePrefix}showSubtitles_',
       ];
       final oldKeys = prefs
           .getKeys()
@@ -934,6 +1108,12 @@ class BackupService {
             back: skipBack,
           );
         }
+        final speed = (settings['speed'] as num?)?.toDouble();
+        if (speed != null) await PlayerSettings.setSpeedOverride(libraryId, speed);
+        final subtitles = settings['showSubtitles'];
+        if (subtitles == 'show' || subtitles == 'hide') {
+          await PlayerSettings.setShowSubtitlesOverride(libraryId, subtitles as String);
+        }
       }
     }
 
@@ -957,6 +1137,9 @@ class BackupService {
     // overwritten: this device's own episode bookmarks live nowhere else, so a
     // straight replace would throw away anything made since the file was
     // written. Same position (within a second) counts as the same bookmark.
+    final savedWords = data['savedWords'];
+    if (savedWords is String) await SavedWords.importMerged(savedWords);
+
     final podcastBookmarks = data['podcastBookmarks'] as Map<String, dynamic>?;
     if (podcastBookmarks != null) {
       for (final entry in podcastBookmarks.entries) {
@@ -992,10 +1175,12 @@ class BackupService {
     if (er != null) {
       if (er['fontSize'] != null) await ScopedPrefs.setInt('ereader_fontSize', er['fontSize'] as int);
       if (er['lineHeight'] != null) await ScopedPrefs.setDouble('ereader_lineHeight', (er['lineHeight'] as num).toDouble());
+      if (er['alignLeft'] != null) await ScopedPrefs.setBool('ereader_alignLeft', er['alignLeft'] as bool);
       if (er['marginH'] != null) await ScopedPrefs.setInt('ereader_margin_h', er['marginH'] as int);
       if (er['marginV'] != null) await ScopedPrefs.setInt('ereader_margin_v', er['marginV'] as int);
       if (er['spread'] != null) await ScopedPrefs.setInt('ereader_spread', er['spread'] as int);
       if (er['theme'] != null) await ScopedPrefs.setString('ereader_theme', er['theme'] as String);
+      if (er['barAction'] != null) await ScopedPrefs.setString('ereader_bar_action', er['barAction'] as String);
       if (er['font'] != null) {
         final fontId = er['font'] as String;
         await ScopedPrefs.setString('ereader_font', fontId);
@@ -1033,6 +1218,9 @@ class BackupService {
         if (p['sortMode'] != null) await prefs.setString('podcast_sort_mode_$itemId', p['sortMode'] as String);
         if (p['hideFinished'] != null) await prefs.setBool('podcast_hide_finished_$itemId', p['hideFinished'] as bool);
         if (p['advanceDir'] != null) await prefs.setString('podcast_advance_dir_$itemId', p['advanceDir'] as String);
+        if (p['newEpisodePosition'] is String) {
+          await prefs.setString('podcast_new_ep_pos_$itemId', p['newEpisodePosition'] as String);
+        }
       }
     }
 

@@ -2,6 +2,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../screens/library_screen.dart';
+import '../utils/app_platform.dart';
+import '../utils/read_status.dart';
+import '../services/server_backend.dart';
+import 'tints.dart';
+import 'adaptive_modal.dart';
 
 /// Which library tab the sort/filter sheet is being shown for.
 enum LibraryTab { library, series, authors, narrators, lists }
@@ -9,6 +14,80 @@ enum LibraryTab { library, series, authors, narrators, lists }
 // ═══════════════════════════════════════════════════════════════
 // Sort & Filter bottom sheet with tabs
 // ═══════════════════════════════════════════════════════════════
+/// The sorts a library tab offers, with their names. Sorting by place in the
+/// series only makes sense while one series is picked in the filter.
+List<(LibrarySort, String, IconData)> librarySortOptions(
+  AppLocalizations l, {
+  required LibraryTab tab,
+  required bool isPodcastLibrary,
+  bool inSeriesFilter = false,
+}) {
+  switch (tab) {
+    case LibraryTab.series:
+      return [
+        (LibrarySort.alphabetical, l.name, Icons.sort_by_alpha_rounded),
+        (LibrarySort.recentlyAdded, l.dateAdded, Icons.schedule_rounded),
+        (LibrarySort.totalDuration, l.numberOfBooks, Icons.auto_stories_rounded),
+        (LibrarySort.seriesTotalDuration, l.sortTotalDuration, Icons.timer_outlined),
+        (LibrarySort.lastBookAdded, l.sortLastBookAdded, Icons.library_add_rounded),
+        (LibrarySort.lastBookUpdated, l.sortLastBookUpdated, Icons.update_rounded),
+      ];
+    case LibraryTab.authors:
+      return [
+        (LibrarySort.alphabetical, l.name, Icons.sort_by_alpha_rounded),
+        (LibrarySort.recentlyAdded, l.dateAdded, Icons.schedule_rounded),
+        (LibrarySort.totalDuration, l.numberOfBooks, Icons.auto_stories_rounded),
+      ];
+    case LibraryTab.narrators:
+      return [
+        (LibrarySort.alphabetical, l.name, Icons.sort_by_alpha_rounded),
+        (LibrarySort.totalDuration, l.numberOfBooks, Icons.auto_stories_rounded),
+      ];
+    case LibraryTab.lists:
+      return [
+        (LibrarySort.alphabetical, l.name, Icons.sort_by_alpha_rounded),
+        (LibrarySort.recentlyAdded, l.dateAdded, Icons.schedule_rounded),
+        (LibrarySort.totalDuration, l.numberOfBooks, Icons.format_list_numbered_rounded),
+      ];
+    case LibraryTab.library:
+      if (isPodcastLibrary) {
+        return [
+          (LibrarySort.recentlyAdded, l.dateAdded, Icons.schedule_rounded),
+          (LibrarySort.alphabetical, l.title, Icons.sort_by_alpha_rounded),
+          (LibrarySort.authorName, l.author, Icons.person_rounded),
+          (LibrarySort.episodeCount, l.episodeCount, Icons.podcasts_rounded),
+          (LibrarySort.fileSize, l.fileSize, Icons.storage_rounded),
+          (LibrarySort.fileCreated, l.fileCreated, Icons.event_rounded),
+          (LibrarySort.lastModified, l.lastModified, Icons.update_rounded),
+          (LibrarySort.random, l.random, Icons.shuffle_rounded),
+        ];
+      }
+      final options = <(LibrarySort, String, IconData)>[
+        (LibrarySort.recentlyAdded, l.dateAdded, Icons.schedule_rounded),
+        (LibrarySort.alphabetical, l.title, Icons.sort_by_alpha_rounded),
+        (LibrarySort.authorFirstLast, l.authorFirstLast, Icons.person_rounded),
+        (LibrarySort.authorName, l.authorLastFirst, Icons.person_outline_rounded),
+        (LibrarySort.publishedYear, l.publishedYear, Icons.calendar_today_rounded),
+        (LibrarySort.duration, l.duration, Icons.timelapse_rounded),
+        (LibrarySort.fileSize, l.fileSize, Icons.storage_rounded),
+        (LibrarySort.lastUpdated, l.lastUpdated, Icons.sync_rounded),
+        (LibrarySort.fileCreated, l.fileCreated, Icons.event_rounded),
+        (LibrarySort.lastModified, l.lastModified, Icons.update_rounded),
+        (LibrarySort.progress, l.progressSort, Icons.percent_rounded),
+        (LibrarySort.dateStarted, l.dateStarted, Icons.play_arrow_rounded),
+        (LibrarySort.dateFinished, l.dateFinished, Icons.done_all_rounded),
+        (LibrarySort.random, l.random, Icons.shuffle_rounded),
+      ]..removeWhere((o) => librarySortForServer(o.$1) != o.$1);
+      if (inSeriesFilter) {
+        options.insert(
+          options.length - 1,
+          (LibrarySort.sequence, l.sequence, Icons.format_list_numbered_rounded),
+        );
+      }
+      return options;
+  }
+}
+
 class SortFilterSheet extends StatefulWidget {
   final LibrarySort currentSort;
   final bool sortAsc;
@@ -45,6 +124,11 @@ class SortFilterSheet extends StatefulWidget {
   final bool canAccessExplicitContent;
   final LibraryTab libraryTab;
   final VoidCallback? onUpcomingReleases;
+  /// Lists tab: start a new collection, playlist or BookOrbit Smart Scope.
+  /// Null hides the row (no permission, or the server has no such list).
+  final VoidCallback? onNewCollection;
+  final VoidCallback? onNewPlaylist;
+  final VoidCallback? onNewSmartScope;
   /// Authors tab only, and only when the user may write metadata - the sheet
   /// hides the row entirely when this is null.
   final VoidCallback? onMatchAllAuthors;
@@ -53,8 +137,13 @@ class SortFilterSheet extends StatefulWidget {
   final SeriesFilter currentSeriesFilter;
   final void Function(SeriesFilter)? onSeriesFilterChanged;
 
+  /// Opened from a Sort or a Filter button of its own: 0 shows only the
+  /// sorts, 1 only the filters, null both with tabs.
+  final int? only;
+
   const SortFilterSheet({
     super.key,
+    this.only,
     required this.currentSort, required this.sortAsc,
     required this.currentFilter, this.genreFilter, this.tagFilter,
     this.filterValue,
@@ -76,6 +165,9 @@ class SortFilterSheet extends StatefulWidget {
     this.libraryTab = LibraryTab.library,
     this.onMatchAllAuthors,
     this.onUpcomingReleases,
+    this.onNewCollection,
+    this.onNewPlaylist,
+    this.onNewSmartScope,
     this.currentSeriesFilter = SeriesFilter.none,
     this.onSeriesFilterChanged,
   });
@@ -87,6 +179,7 @@ class SortFilterSheet extends StatefulWidget {
 class _SortFilterSheetState extends State<SortFilterSheet> with SingleTickerProviderStateMixin {
   late TabController _tabCtrl;
   bool _genreExpanded = false;
+  bool _readStatusExpanded = false;
   bool _tagExpanded = false;
   bool _missingMetadataExpanded = false;
   bool _seriesExpanded = false;
@@ -102,6 +195,9 @@ class _SortFilterSheetState extends State<SortFilterSheet> with SingleTickerProv
       (widget.libraryTab == LibraryTab.series &&
           widget.onSeriesFilterChanged != null);
 
+  /// 0 while the sorts show, 1 while the filters do.
+  int get _shown => widget.only ?? _tabCtrl.index;
+
   bool get _anyFilterActive =>
       widget.currentFilter != LibraryFilter.none ||
       widget.currentSeriesFilter != SeriesFilter.none;
@@ -110,7 +206,7 @@ class _SortFilterSheetState extends State<SortFilterSheet> with SingleTickerProv
   void initState() {
     super.initState();
     _collapseSeries = widget.collapseSeries;
-    final tabCount = 1 + (_showFilterTab ? 1 : 0);
+    final tabCount = widget.only != null ? 1 : 1 + (_showFilterTab ? 1 : 0);
     _tabCtrl = TabController(
       length: tabCount, vsync: this,
       initialIndex: widget.initialTab.clamp(0, tabCount - 1),
@@ -121,6 +217,9 @@ class _SortFilterSheetState extends State<SortFilterSheet> with SingleTickerProv
       if (mounted) setState(() {});
     });
     if (widget.currentFilter == LibraryFilter.genre) _genreExpanded = true;
+    if (widget.currentFilter == LibraryFilter.readStatus) {
+      _readStatusExpanded = true;
+    }
     if (widget.currentFilter == LibraryFilter.tag) _tagExpanded = true;
     if (widget.currentFilter == LibraryFilter.missingMetadata) {
       _missingMetadataExpanded = true;
@@ -148,18 +247,30 @@ class _SortFilterSheetState extends State<SortFilterSheet> with SingleTickerProv
   Widget build(BuildContext context) {
     final cs = widget.cs;
     final l = AppLocalizations.of(context)!;
+    // On a computer this is a small menu beside the mouse: the menu draws
+    // the corners, and there is nothing to drag.
+    final menu = ModalSurface.isDesktopOf(context);
+    final views = _tabCtrl.length > 1
+        ? TabBarView(controller: _tabCtrl, children: _buildViews(cs, l))
+        : _shown == 1 && _showFilterTab
+            ? _buildFilterTab(cs, l)
+            : _buildSortTab(cs, l);
     return Container(
       decoration: BoxDecoration(
         color: cs.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: menu ? null : const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const SizedBox(height: 12),
-          Center(child: Container(width: 40, height: 4,
-            decoration: BoxDecoration(color: cs.onSurfaceVariant.withValues(alpha: 0.3), borderRadius: BorderRadius.circular(2)))),
-          const SizedBox(height: 16),
+          if (menu)
+            const SizedBox(height: 8)
+          else ...[
+            const SizedBox(height: 12),
+            Center(child: Container(width: 40, height: 4,
+              decoration: BoxDecoration(color: cs.onSurfaceVariant.withValues(alpha: 0.3), borderRadius: BorderRadius.circular(2)))),
+            const SizedBox(height: 16),
+          ],
           if (_tabCtrl.length > 1)
             TabBar(
               controller: _tabCtrl,
@@ -171,16 +282,12 @@ class _SortFilterSheetState extends State<SortFilterSheet> with SingleTickerProv
           else
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: Text(l.sort, style: TextStyle(
-                fontSize: 16, fontWeight: FontWeight.w600, color: cs.primary)),
+              child: Text(_shown == 1 ? l.filter : l.sort, style: TextStyle(
+                fontSize: 16, fontWeight: FontWeight.w600, color: cs.onSurface)),
             ),
-          SizedBox(
-            height: _calcHeight(),
-            child: _tabCtrl.length > 1
-                ? TabBarView(controller: _tabCtrl, children: _buildViews(cs, l))
-                : _buildSortTab(cs, l),
-          ),
-          SizedBox(height: MediaQuery.of(context).viewPadding.bottom + 8),
+          // As tall as its rows want, less when the screen or window is short.
+          Flexible(child: SizedBox(height: _calcHeight(l), child: views)),
+          SizedBox(height: (menu ? 0 : MediaQuery.of(context).viewPadding.bottom) + 8),
         ],
       ),
     );
@@ -200,18 +307,26 @@ class _SortFilterSheetState extends State<SortFilterSheet> with SingleTickerProv
     if (_showFilterTab) _buildFilterTab(cs, l),
   ];
 
-  double _calcHeight() {
+  double _calcHeight(AppLocalizations l) {
+    // Every sort row, and what sits under them, shows without scrolling at
+    // any text size.
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    final rows = _getSortOptions(l).length * (24 + 20 * scale) + 30;
     if (widget.libraryTab == LibraryTab.series) {
       // Need extra room when the filter tab is showing on series.
-      if (_showFilterTab && _tabCtrl.index == 1) return 280;
-      return widget.onUpcomingReleases != null ? 330 : 230;
+      if (_showFilterTab && _shown == 1) return 280;
+      return widget.onUpcomingReleases != null ? rows + 50 + 36 * scale : rows;
+    }
+    if (widget.libraryTab == LibraryTab.library && _shown == 0) {
+      return widget.isPodcastLibrary ? rows : rows + 56;
     }
     if (widget.libraryTab == LibraryTab.authors) {
       return widget.onMatchAllAuthors != null ? 330 : 230;
     }
     if (widget.libraryTab == LibraryTab.narrators) return 180;
-    if (widget.libraryTab == LibraryTab.lists) return 230;
+    if (widget.libraryTab == LibraryTab.lists) return 230 + _newListRows * 76;
     if (_genreExpanded ||
+        _readStatusExpanded ||
         _tagExpanded ||
         _missingMetadataExpanded ||
         _seriesExpanded ||
@@ -240,7 +355,7 @@ class _SortFilterSheetState extends State<SortFilterSheet> with SingleTickerProv
                     onTap: widget.onSortDirectionToggled,
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+                      decoration: BoxDecoration(color: cs.primary.withValues(alpha: Tints.soft), borderRadius: BorderRadius.circular(12)),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                         Icon(widget.sortAsc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded, size: 14, color: cs.primary),
                         const SizedBox(width: 4),
@@ -261,18 +376,18 @@ class _SortFilterSheetState extends State<SortFilterSheet> with SingleTickerProv
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               margin: const EdgeInsets.only(bottom: 4),
               decoration: BoxDecoration(
-                color: _collapseSeries ? cs.secondary.withValues(alpha: 0.12) : Colors.transparent,
+                color: _collapseSeries ? cs.primary.withValues(alpha: Tints.soft) : Colors.transparent,
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Row(children: [
                 Icon(Icons.auto_stories_rounded, size: 20,
-                  color: _collapseSeries ? cs.secondary : cs.onSurfaceVariant),
+                  color: _collapseSeries ? cs.primary : cs.onSurfaceVariant),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(l.collapseSeries, style: TextStyle(
                     fontSize: 14,
                     fontWeight: _collapseSeries ? FontWeight.w600 : FontWeight.w400,
-                    color: _collapseSeries ? cs.secondary : cs.onSurface)),
+                    color: _collapseSeries ? cs.primary : cs.onSurface)),
                 ),
                 Switch(
                   value: _collapseSeries,
@@ -280,7 +395,7 @@ class _SortFilterSheetState extends State<SortFilterSheet> with SingleTickerProv
                     setState(() => _collapseSeries = v);
                     widget.onCollapseSeriesChanged(v);
                   },
-                  activeThumbColor: cs.secondary,
+                  activeThumbColor: cs.primary,
                 ),
               ]),
             ),
@@ -292,28 +407,47 @@ class _SortFilterSheetState extends State<SortFilterSheet> with SingleTickerProv
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
-                color: cs.primary.withValues(alpha: 0.08),
+                color: cs.surfaceContainerHighest,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: cs.primary.withValues(alpha: 0.15)),
+                border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.15)),
               ),
               child: Row(children: [
-                Icon(Icons.auto_fix_high_rounded, size: 20, color: cs.primary),
+                Icon(Icons.auto_fix_high_rounded, size: 20, color: cs.onSurfaceVariant),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(l.adminMatchAll, style: TextStyle(
-                        fontSize: 14, fontWeight: FontWeight.w600, color: cs.primary)),
+                        fontSize: 14, fontWeight: FontWeight.w600, color: cs.onSurface)),
                       Text(l.librarySortFilterMatchAllAuthorsSubtitle, style: TextStyle(
                         fontSize: 11, color: cs.onSurfaceVariant)),
                     ],
                   ),
                 ),
-                Icon(Icons.chevron_right_rounded, size: 20, color: cs.primary),
+                Icon(Icons.chevron_right_rounded, size: 20, color: cs.onSurfaceVariant),
               ]),
             ),
           ),
+        ],
+        if (widget.libraryTab == LibraryTab.lists && _newListRows > 0) ...[
+          const Divider(height: 24),
+          if (widget.onNewCollection != null)
+            _actionRow(
+              cs,
+              Icons.collections_bookmark_rounded,
+              l.newCollection,
+              ServerBackend.active.isBookOrbit
+                  ? l.listsNewCollectionSubtitle
+                  : l.listsNewCollectionNeedsBookSubtitle,
+              widget.onNewCollection!,
+            ),
+          if (widget.onNewPlaylist != null)
+            _actionRow(cs, Icons.playlist_add_rounded, l.newPlaylist, l.listsNewPlaylistSubtitle,
+                widget.onNewPlaylist!),
+          if (widget.onNewSmartScope != null)
+            _actionRow(cs, Icons.filter_alt_rounded, l.smartScopeNew, l.smartScopeNewSubtitle,
+                widget.onNewSmartScope!),
         ],
         if (widget.libraryTab == LibraryTab.series && widget.onUpcomingReleases != null) ...[
           const Divider(height: 24),
@@ -322,25 +456,25 @@ class _SortFilterSheetState extends State<SortFilterSheet> with SingleTickerProv
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
-                color: cs.primary.withValues(alpha: 0.08),
+                color: cs.surfaceContainerHighest,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: cs.primary.withValues(alpha: 0.15)),
+                border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.15)),
               ),
               child: Row(children: [
-                Icon(Icons.travel_explore_rounded, size: 20, color: cs.primary),
+                Icon(Icons.travel_explore_rounded, size: 20, color: cs.onSurfaceVariant),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(l.librarySortFilterUpcomingReleases, style: TextStyle(
-                        fontSize: 14, fontWeight: FontWeight.w600, color: cs.primary)),
+                        fontSize: 14, fontWeight: FontWeight.w600, color: cs.onSurface)),
                       Text(l.librarySortFilterUpcomingReleasesSubtitle, style: TextStyle(
                         fontSize: 11, color: cs.onSurfaceVariant)),
                     ],
                   ),
                 ),
-                Icon(Icons.chevron_right_rounded, size: 20, color: cs.primary),
+                Icon(Icons.chevron_right_rounded, size: 20, color: cs.onSurfaceVariant),
               ]),
             ),
           ),
@@ -349,71 +483,50 @@ class _SortFilterSheetState extends State<SortFilterSheet> with SingleTickerProv
     );
   }
 
-  List<(LibrarySort, String, IconData)> _getSortOptions(AppLocalizations l) {
-    switch (widget.libraryTab) {
-      case LibraryTab.series:
-        return [
-          (LibrarySort.alphabetical, l.name, Icons.sort_by_alpha_rounded),
-          (LibrarySort.recentlyAdded, l.dateAdded, Icons.schedule_rounded),
-          (LibrarySort.totalDuration, l.numberOfBooks, Icons.auto_stories_rounded),
-        ];
-      case LibraryTab.authors:
-        return [
-          (LibrarySort.alphabetical, l.name, Icons.sort_by_alpha_rounded),
-          (LibrarySort.recentlyAdded, l.dateAdded, Icons.schedule_rounded),
-          (LibrarySort.totalDuration, l.numberOfBooks, Icons.auto_stories_rounded),
-        ];
-      case LibraryTab.narrators:
-        return [
-          (LibrarySort.alphabetical, l.name, Icons.sort_by_alpha_rounded),
-          (LibrarySort.totalDuration, l.numberOfBooks, Icons.auto_stories_rounded),
-        ];
-      case LibraryTab.lists:
-        return [
-          (LibrarySort.alphabetical, l.name, Icons.sort_by_alpha_rounded),
-          (LibrarySort.recentlyAdded, l.dateAdded, Icons.schedule_rounded),
-          (LibrarySort.totalDuration, l.numberOfBooks, Icons.format_list_numbered_rounded),
-        ];
-      case LibraryTab.library:
-        if (widget.isPodcastLibrary) {
-          return [
-            (LibrarySort.recentlyAdded, l.dateAdded, Icons.schedule_rounded),
-            (LibrarySort.alphabetical, l.title, Icons.sort_by_alpha_rounded),
-            (LibrarySort.authorName, l.author, Icons.person_rounded),
-            (LibrarySort.episodeCount, l.episodeCount, Icons.podcasts_rounded),
-            (LibrarySort.fileSize, l.fileSize, Icons.storage_rounded),
-            (LibrarySort.fileCreated, l.fileCreated, Icons.event_rounded),
-            (LibrarySort.lastModified, l.lastModified, Icons.update_rounded),
-            (LibrarySort.random, l.random, Icons.shuffle_rounded),
-          ];
-        }
-        final options = <(LibrarySort, String, IconData)>[
-          (LibrarySort.recentlyAdded, l.dateAdded, Icons.schedule_rounded),
-          (LibrarySort.alphabetical, l.title, Icons.sort_by_alpha_rounded),
-          (LibrarySort.authorFirstLast, l.authorFirstLast, Icons.person_rounded),
-          (LibrarySort.authorName, l.authorLastFirst, Icons.person_outline_rounded),
-          (LibrarySort.publishedYear, l.publishedYear, Icons.calendar_today_rounded),
-          (LibrarySort.duration, l.duration, Icons.timelapse_rounded),
-          (LibrarySort.fileSize, l.fileSize, Icons.storage_rounded),
-          (LibrarySort.lastUpdated, l.lastUpdated, Icons.sync_rounded),
-          (LibrarySort.fileCreated, l.fileCreated, Icons.event_rounded),
-          (LibrarySort.lastModified, l.lastModified, Icons.update_rounded),
-          (LibrarySort.progress, l.progressSort, Icons.percent_rounded),
-          (LibrarySort.dateStarted, l.dateStarted, Icons.play_arrow_rounded),
-          (LibrarySort.dateFinished, l.dateFinished, Icons.done_all_rounded),
-          (LibrarySort.random, l.random, Icons.shuffle_rounded),
-        ];
-        if (widget.currentFilter == LibraryFilter.series &&
-            widget.filterValue != null &&
-            widget.filterValue != 'no-series') {
-          options.insert(
-            options.length - 1,
-            (LibrarySort.sequence, l.sequence, Icons.format_list_numbered_rounded),
-          );
-        }
-        return options;
-    }
+  int get _newListRows => [widget.onNewCollection, widget.onNewPlaylist, widget.onNewSmartScope]
+      .where((c) => c != null)
+      .length;
+
+  Widget _actionRow(ColorScheme cs, IconData icon, String title, String subtitle, VoidCallback onTap) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: cs.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.15)),
+          ),
+          child: Row(children: [
+            Icon(icon, size: 20, color: cs.onSurfaceVariant),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: cs.onSurface)),
+                  Text(subtitle, style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, size: 20, color: cs.onSurfaceVariant),
+          ]),
+        ),
+      ),
+    );
   }
+
+  List<(LibrarySort, String, IconData)> _getSortOptions(AppLocalizations l) =>
+      librarySortOptions(
+        l,
+        tab: widget.libraryTab,
+        isPodcastLibrary: widget.isPodcastLibrary,
+        inSeriesFilter: widget.currentFilter == LibraryFilter.series &&
+            widget.filterValue != null &&
+            widget.filterValue != 'no-series',
+      );
 
   Widget _buildFilterTab(ColorScheme cs, AppLocalizations l) {
     if (widget.libraryTab == LibraryTab.series) {
@@ -427,7 +540,8 @@ class _SortFilterSheetState extends State<SortFilterSheet> with SingleTickerProv
       (LibraryFilter.inProgress, l.inProgress, Icons.play_circle_outline_rounded),
       (LibraryFilter.finished, l.filterFinished, Icons.check_circle_outline_rounded),
       (LibraryFilter.notStarted, l.notStarted, Icons.circle_outlined),
-      (LibraryFilter.downloaded, l.downloaded, Icons.download_done_rounded),
+      if (!AppPlatform.lacksDownloads)
+        (LibraryFilter.downloaded, l.downloaded, Icons.download_done_rounded),
       (LibraryFilter.hasEbook, l.hasEbook, Icons.menu_book_rounded),
       (LibraryFilter.noEbook, l.noEbook, Icons.menu_book_outlined),
       (
@@ -452,6 +566,7 @@ class _SortFilterSheetState extends State<SortFilterSheet> with SingleTickerProv
         (LibraryFilter.explicit, l.explicitContent, Icons.explicit_rounded),
       );
     }
+    filters.removeWhere((f) => !libraryFilterSupportedOnServer(f.$1));
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       children: [
@@ -475,10 +590,24 @@ class _SortFilterSheetState extends State<SortFilterSheet> with SingleTickerProv
           final (filter, label, icon) = f;
           return SheetOption(
             icon: icon, label: label,
-            selected: filter == widget.currentFilter, selectedColor: cs.tertiary,
+            selected: filter == widget.currentFilter, selectedColor: cs.primary,
             onTap: () => widget.onFilterChanged(filter),
           );
         }),
+        if (libraryFilterSupportedOnServer(LibraryFilter.readStatus))
+          ..._buildStringFilterSection(
+            cs: cs,
+            label: l.readStatusTitle,
+            icon: Icons.bookmark_rounded,
+            filter: LibraryFilter.readStatus,
+            values: bookOrbitReadStatuses,
+            expanded: _readStatusExpanded,
+            onToggle: () => setState(
+              () => _readStatusExpanded = !_readStatusExpanded,
+            ),
+            optionIcon: Icons.bookmark_outline_rounded,
+            valueLabel: (value) => readStatusLabel(l, value),
+          ),
         ..._buildSeriesFilterSection(cs, l),
         ..._buildNamedFilterSection(
           cs: cs,
@@ -538,7 +667,7 @@ class _SortFilterSheetState extends State<SortFilterSheet> with SingleTickerProv
           icon: Icons.manage_search_rounded,
           label: l.missingMetadata,
           selected: widget.currentFilter == LibraryFilter.missingMetadata,
-          selectedColor: cs.tertiary,
+          selectedColor: cs.primary,
           trailing: Icon(
             _missingMetadataExpanded
                 ? Icons.expand_less_rounded
@@ -554,7 +683,9 @@ class _SortFilterSheetState extends State<SortFilterSheet> with SingleTickerProv
           Padding(
             padding: const EdgeInsets.only(left: 16),
             child: Column(
-              children: MissingMetadataField.values.map((field) {
+              children: MissingMetadataField.values
+                  .where(missingMetadataSupportedOnServer)
+                  .map((field) {
                 final selected =
                     widget.currentFilter == LibraryFilter.missingMetadata &&
                     widget.missingMetadataFilter == field;
@@ -562,7 +693,7 @@ class _SortFilterSheetState extends State<SortFilterSheet> with SingleTickerProv
                   icon: Icons.error_outline_rounded,
                   label: missingMetadataFieldLabel(l, field),
                   selected: selected,
-                  selectedColor: cs.tertiary,
+                  selectedColor: cs.primary,
                   compact: true,
                   onTap: () => widget.onFilterChanged(
                     LibraryFilter.missingMetadata,
@@ -576,7 +707,7 @@ class _SortFilterSheetState extends State<SortFilterSheet> with SingleTickerProv
           icon: Icons.category_rounded,
           label: l.genre,
           selected: widget.currentFilter == LibraryFilter.genre,
-          selectedColor: cs.tertiary,
+          selectedColor: cs.primary,
           trailing: Icon(_genreExpanded ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 20, color: cs.onSurfaceVariant),
           onTap: () => setState(() => _genreExpanded = !_genreExpanded),
         ),
@@ -590,7 +721,7 @@ class _SortFilterSheetState extends State<SortFilterSheet> with SingleTickerProv
                     final selected = widget.currentFilter == LibraryFilter.genre && widget.genreFilter == genre;
                     return SheetOption(
                       icon: Icons.label_outline_rounded, label: genre,
-                      selected: selected, selectedColor: cs.tertiary,
+                      selected: selected, selectedColor: cs.primary,
                       compact: true, marquee: true,
                       onTap: () => widget.onFilterChanged(LibraryFilter.genre, genre: genre),
                     );
@@ -600,7 +731,7 @@ class _SortFilterSheetState extends State<SortFilterSheet> with SingleTickerProv
           icon: Icons.local_offer_rounded,
           label: l.tag,
           selected: widget.currentFilter == LibraryFilter.tag,
-          selectedColor: cs.tertiary,
+          selectedColor: cs.primary,
           trailing: Icon(_tagExpanded ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 20, color: cs.onSurfaceVariant),
           onTap: () => setState(() => _tagExpanded = !_tagExpanded),
         ),
@@ -614,7 +745,7 @@ class _SortFilterSheetState extends State<SortFilterSheet> with SingleTickerProv
                     final selected = widget.currentFilter == LibraryFilter.tag && widget.tagFilter == tag;
                     return SheetOption(
                       icon: Icons.local_offer_outlined, label: tag,
-                      selected: selected, selectedColor: cs.tertiary,
+                      selected: selected, selectedColor: cs.primary,
                       compact: true, marquee: true,
                       onTap: () => widget.onFilterChanged(LibraryFilter.tag, tag: tag),
                     );
@@ -677,7 +808,7 @@ class _SortFilterSheetState extends State<SortFilterSheet> with SingleTickerProv
             icon: icon,
             label: label,
             selected: filter == widget.currentFilter,
-            selectedColor: cs.tertiary,
+            selectedColor: cs.primary,
             onTap: () => widget.onFilterChanged(filter),
           );
         }),
@@ -737,7 +868,7 @@ class _SortFilterSheetState extends State<SortFilterSheet> with SingleTickerProv
         icon: Icons.auto_stories_rounded,
         label: l.libraryTabSeries,
         selected: widget.currentFilter == LibraryFilter.series,
-        selectedColor: cs.tertiary,
+        selectedColor: cs.primary,
         trailing: Icon(
           _seriesExpanded
               ? Icons.expand_less_rounded
@@ -761,7 +892,7 @@ class _SortFilterSheetState extends State<SortFilterSheet> with SingleTickerProv
                 icon: Icons.book_outlined,
                 label: name,
                 selected: selected,
-                selectedColor: cs.tertiary,
+                selectedColor: cs.primary,
                 compact: true,
                 marquee: true,
                 onTap: () => widget.onFilterChanged(
@@ -795,7 +926,7 @@ class _SortFilterSheetState extends State<SortFilterSheet> with SingleTickerProv
         icon: icon,
         label: label,
         selected: widget.currentFilter == filter,
-        selectedColor: cs.tertiary,
+        selectedColor: cs.primary,
         trailing: Icon(
           expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
           size: 20,
@@ -820,7 +951,7 @@ class _SortFilterSheetState extends State<SortFilterSheet> with SingleTickerProv
                 icon: optionIcon,
                 label: shown,
                 selected: selected,
-                selectedColor: cs.tertiary,
+                selectedColor: cs.primary,
                 compact: true,
                 marquee: true,
                 onTap: () {
@@ -856,7 +987,7 @@ class _SortFilterSheetState extends State<SortFilterSheet> with SingleTickerProv
         icon: icon,
         label: label,
         selected: widget.currentFilter == filter,
-        selectedColor: cs.tertiary,
+        selectedColor: cs.primary,
         trailing: Icon(
           expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
           size: 20,
@@ -878,7 +1009,7 @@ class _SortFilterSheetState extends State<SortFilterSheet> with SingleTickerProv
                 icon: Icons.label_outline_rounded,
                 label: name,
                 selected: selected,
-                selectedColor: cs.tertiary,
+                selectedColor: cs.primary,
                 compact: true,
                 marquee: true,
                 onTap: () => widget.onFilterChanged(
@@ -935,7 +1066,7 @@ class _SortFilterSheetState extends State<SortFilterSheet> with SingleTickerProv
             icon: icon,
             label: label,
             selected: filter == widget.currentSeriesFilter,
-            selectedColor: cs.tertiary,
+            selectedColor: cs.primary,
             onTap: () => widget.onSeriesFilterChanged?.call(filter),
           );
         }),
@@ -975,7 +1106,7 @@ class SheetOption extends StatelessWidget {
         padding: EdgeInsets.symmetric(horizontal: 14, vertical: vPad),
         margin: EdgeInsets.only(bottom: compact ? 2 : 4),
         decoration: BoxDecoration(
-          color: selected ? selectedColor.withValues(alpha: 0.12) : Colors.transparent,
+          color: selected ? selectedColor.withValues(alpha: Tints.soft) : Colors.transparent,
           borderRadius: BorderRadius.circular(14),
         ),
         child: Row(children: [
