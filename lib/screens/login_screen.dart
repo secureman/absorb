@@ -24,7 +24,6 @@ import '../widgets/setup_link_login.dart';
 import '../services/signed_out_playback.dart';
 import '../services/audio_player_service.dart';
 import '../services/local_media_service.dart';
-import 'local_media_screen.dart';
 import '../main.dart' show applyTrustAllCerts, flatNotifier;
 import '../l10n/app_localizations.dart';
 import '../services/wording.dart';

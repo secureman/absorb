@@ -28150,6 +28150,384 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{Deleted 1 download finished elsewhere} other{Deleted {count} downloads finished elsewhere}}'**
   String lpDeletedFinishedElsewhere(int count);
+
+  /// No description provided for @readAlongServerUrlTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Groq API key'**
+  String get readAlongServerUrlTitle;
+
+  /// No description provided for @readAlongServerUrlHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste your Groq API key (from console.groq.com). The audio of chapters you transcribe is sent to Groq.'**
+  String get readAlongServerUrlHint;
+
+  /// No description provided for @readAlongServerUrlSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'API key saved'**
+  String get readAlongServerUrlSaved;
+
+  /// No description provided for @readAlongServerRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'No Groq API key set'**
+  String get readAlongServerRequired;
+
+  /// No description provided for @readAlongServerRequiredHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add your Groq API key to transcribe books and read along with the narration.'**
+  String get readAlongServerRequiredHint;
+
+  /// No description provided for @readAlongSetServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Set API key'**
+  String get readAlongSetServer;
+
+  /// No description provided for @readAlongTranscribeBook.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribe book'**
+  String get readAlongTranscribeBook;
+
+  /// No description provided for @readAlongTranscribeChapter.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribe chapter'**
+  String get readAlongTranscribeChapter;
+
+  /// No description provided for @readAlongTranscribe.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribe'**
+  String get readAlongTranscribe;
+
+  /// No description provided for @readAlongQueued.
+  ///
+  /// In en, this message translates to:
+  /// **'Queued'**
+  String get readAlongQueued;
+
+  /// No description provided for @readAlongTranscribing.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribing'**
+  String get readAlongTranscribing;
+
+  /// No description provided for @readAlongProcessingPercent.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}%'**
+  String readAlongProcessingPercent(Object percent);
+
+  /// No description provided for @readAlongDoneOfCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {count} chapters transcribed'**
+  String readAlongDoneOfCount(Object count, Object done);
+
+  /// No description provided for @readAlongAllTranscribed.
+  ///
+  /// In en, this message translates to:
+  /// **'All chapters transcribed'**
+  String get readAlongAllTranscribed;
+
+  /// No description provided for @readAlongNoChapters.
+  ///
+  /// In en, this message translates to:
+  /// **'This book has no chapters to transcribe.'**
+  String get readAlongNoChapters;
+
+  /// No description provided for @readAlongAlreadyTranscribed.
+  ///
+  /// In en, this message translates to:
+  /// **'Already transcribed'**
+  String get readAlongAlreadyTranscribed;
+
+  /// No description provided for @readAlongTranscriptionStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcription'**
+  String get readAlongTranscriptionStatus;
+
+  /// No description provided for @readAlongTranscribedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribed: {count}'**
+  String readAlongTranscribedCount(Object count);
+
+  /// No description provided for @readAlongReadingNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading'**
+  String get readAlongReadingNow;
+
+  /// No description provided for @readAlongViewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcript'**
+  String get readAlongViewTitle;
+
+  /// No description provided for @readAlongEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This chapter hasn\'t been transcribed yet'**
+  String get readAlongEmptyTitle;
+
+  /// No description provided for @readAlongTranscribingNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribing...'**
+  String get readAlongTranscribingNow;
+
+  /// No description provided for @readAlongTranscribeNow.
+  ///
+  /// In en, this message translates to:
+  /// **'TRANSCRIBE NOW'**
+  String get readAlongTranscribeNow;
+
+  /// No description provided for @readAlongRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get readAlongRetry;
+
+  /// No description provided for @readAlongResyncTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Jump back to the playhead'**
+  String get readAlongResyncTip;
+
+  /// No description provided for @readAlongNoTranscriptYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No transcript for this chapter yet'**
+  String get readAlongNoTranscriptYet;
+
+  /// No description provided for @readAlongStartReadAlong.
+  ///
+  /// In en, this message translates to:
+  /// **'Read along'**
+  String get readAlongStartReadAlong;
+
+  /// No description provided for @readAlongExitFullscreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit fullscreen'**
+  String get readAlongExitFullscreen;
+
+  /// No description provided for @readAlongEnterFullscreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Fullscreen reading'**
+  String get readAlongEnterFullscreen;
+
+  /// No description provided for @readAlongLoadingTranscript.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading transcript...'**
+  String get readAlongLoadingTranscript;
+
+  /// No description provided for @readAlongTranscriptionError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the transcript.'**
+  String get readAlongTranscriptionError;
+
+  /// No description provided for @readAlongConfigureServerAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Set Groq API key'**
+  String get readAlongConfigureServerAction;
+
+  /// No description provided for @readAlongCachedBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Server offline - showing saved transcript'**
+  String get readAlongCachedBanner;
+
+  /// No description provided for @readAlongChapterProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapter progress'**
+  String get readAlongChapterProgress;
+
+  /// No description provided for @readAlongSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Read-along transcription'**
+  String get readAlongSettingsTitle;
+
+  /// No description provided for @readAlongServerUrlLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'API key'**
+  String get readAlongServerUrlLabel;
+
+  /// No description provided for @readAlongServerTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Test key'**
+  String get readAlongServerTest;
+
+  /// No description provided for @readAlongServerConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'The key works'**
+  String get readAlongServerConnected;
+
+  /// No description provided for @readAlongServerUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check the key'**
+  String get readAlongServerUnreachable;
+
+  /// No description provided for @readAlongServerNoAuthNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The key stays on this phone and is not included in backups.'**
+  String get readAlongServerNoAuthNote;
+
+  /// No description provided for @readAlongSelectChapters.
+  ///
+  /// In en, this message translates to:
+  /// **'Select chapters'**
+  String get readAlongSelectChapters;
+
+  /// No description provided for @readAlongSelectedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String readAlongSelectedCount(Object count);
+
+  /// No description provided for @readAlongTranscribeCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribe {count}'**
+  String readAlongTranscribeCount(Object count);
+
+  /// No description provided for @readAlongSelectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Select all'**
+  String get readAlongSelectAll;
+
+  /// No description provided for @readAlongReaderTheme.
+  ///
+  /// In en, this message translates to:
+  /// **'Reader theme'**
+  String get readAlongReaderTheme;
+
+  /// No description provided for @readAlongReaderThemeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Applies to the transcript text, highlights, and progress bar.'**
+  String get readAlongReaderThemeSubtitle;
+
+  /// No description provided for @readAlongThemeDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get readAlongThemeDark;
+
+  /// No description provided for @readAlongThemeLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get readAlongThemeLight;
+
+  /// No description provided for @readAlongModelLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Model'**
+  String get readAlongModelLabel;
+
+  /// No description provided for @readAlongClearQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear transcription queue'**
+  String get readAlongClearQueue;
+
+  /// No description provided for @readAlongQueueCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcription queue cleared'**
+  String get readAlongQueueCleared;
+
+  /// No description provided for @localMediaTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'On this device'**
+  String get localMediaTitle;
+
+  /// No description provided for @localMediaSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Play audiobooks stored on your phone'**
+  String get localMediaSubtitle;
+
+  /// No description provided for @localMediaAddFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Add folder'**
+  String get localMediaAddFolder;
+
+  /// No description provided for @localMediaAddFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Add files'**
+  String get localMediaAddFiles;
+
+  /// No description provided for @localMediaRescan.
+  ///
+  /// In en, this message translates to:
+  /// **'Rescan folders'**
+  String get localMediaRescan;
+
+  /// No description provided for @localMediaEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a folder of audiobooks, or pick individual files. No server is needed, and nothing is uploaded to one.'**
+  String get localMediaEmpty;
+
+  /// No description provided for @localMediaNoneFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No audio files found'**
+  String get localMediaNoneFound;
+
+  /// No description provided for @localMediaImportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t add those files'**
+  String get localMediaImportFailed;
+
+  /// No description provided for @localMediaRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from library'**
+  String get localMediaRemove;
+
+  /// No description provided for @localMediaRemoveContent.
+  ///
+  /// In en, this message translates to:
+  /// **'This removes the book from Absorb. The files on your phone are not deleted.'**
+  String get localMediaRemoveContent;
+
+  /// No description provided for @localMediaCasting.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop casting to play files from this device'**
+  String get localMediaCasting;
+
+  /// No description provided for @localMediaSleepTimer.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep timer'**
+  String get localMediaSleepTimer;
 }
 
 class _AppLocalizationsDelegate

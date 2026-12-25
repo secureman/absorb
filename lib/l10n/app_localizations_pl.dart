@@ -17053,4 +17053,210 @@ class AppLocalizationsPl extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get readAlongServerUrlTitle => 'Groq API key';
+
+  @override
+  String get readAlongServerUrlHint =>
+      'Paste your Groq API key (from console.groq.com). The audio of chapters you transcribe is sent to Groq.';
+
+  @override
+  String get readAlongServerUrlSaved => 'API key saved';
+
+  @override
+  String get readAlongServerRequired => 'No Groq API key set';
+
+  @override
+  String get readAlongServerRequiredHint =>
+      'Add your Groq API key to transcribe books and read along with the narration.';
+
+  @override
+  String get readAlongSetServer => 'Set API key';
+
+  @override
+  String get readAlongTranscribeBook => 'Transcribe book';
+
+  @override
+  String get readAlongTranscribeChapter => 'Transcribe chapter';
+
+  @override
+  String get readAlongTranscribe => 'Transcribe';
+
+  @override
+  String get readAlongQueued => 'Queued';
+
+  @override
+  String get readAlongTranscribing => 'Transcribing';
+
+  @override
+  String readAlongProcessingPercent(Object percent) {
+    return '$percent%';
+  }
+
+  @override
+  String readAlongDoneOfCount(Object count, Object done) {
+    return '$done of $count chapters transcribed';
+  }
+
+  @override
+  String get readAlongAllTranscribed => 'All chapters transcribed';
+
+  @override
+  String get readAlongNoChapters => 'This book has no chapters to transcribe.';
+
+  @override
+  String get readAlongAlreadyTranscribed => 'Already transcribed';
+
+  @override
+  String get readAlongTranscriptionStatus => 'Transcription';
+
+  @override
+  String readAlongTranscribedCount(Object count) {
+    return 'Transcribed: $count';
+  }
+
+  @override
+  String get readAlongReadingNow => 'Reading';
+
+  @override
+  String get readAlongViewTitle => 'Transcript';
+
+  @override
+  String get readAlongEmptyTitle => 'This chapter hasn\'t been transcribed yet';
+
+  @override
+  String get readAlongTranscribingNow => 'Transcribing...';
+
+  @override
+  String get readAlongTranscribeNow => 'TRANSCRIBE NOW';
+
+  @override
+  String get readAlongRetry => 'Retry';
+
+  @override
+  String get readAlongResyncTip => 'Jump back to the playhead';
+
+  @override
+  String get readAlongNoTranscriptYet => 'No transcript for this chapter yet';
+
+  @override
+  String get readAlongStartReadAlong => 'Read along';
+
+  @override
+  String get readAlongExitFullscreen => 'Exit fullscreen';
+
+  @override
+  String get readAlongEnterFullscreen => 'Fullscreen reading';
+
+  @override
+  String get readAlongLoadingTranscript => 'Loading transcript...';
+
+  @override
+  String get readAlongTranscriptionError => 'Couldn\'t load the transcript.';
+
+  @override
+  String get readAlongConfigureServerAction => 'Set Groq API key';
+
+  @override
+  String get readAlongCachedBanner =>
+      'Server offline - showing saved transcript';
+
+  @override
+  String get readAlongChapterProgress => 'Chapter progress';
+
+  @override
+  String get readAlongSettingsTitle => 'Read-along transcription';
+
+  @override
+  String get readAlongServerUrlLabel => 'API key';
+
+  @override
+  String get readAlongServerTest => 'Test key';
+
+  @override
+  String get readAlongServerConnected => 'The key works';
+
+  @override
+  String get readAlongServerUnreachable => 'Couldn\'t check the key';
+
+  @override
+  String get readAlongServerNoAuthNote =>
+      'The key stays on this phone and is not included in backups.';
+
+  @override
+  String get readAlongSelectChapters => 'Select chapters';
+
+  @override
+  String readAlongSelectedCount(Object count) {
+    return '$count selected';
+  }
+
+  @override
+  String readAlongTranscribeCount(Object count) {
+    return 'Transcribe $count';
+  }
+
+  @override
+  String get readAlongSelectAll => 'Select all';
+
+  @override
+  String get readAlongReaderTheme => 'Reader theme';
+
+  @override
+  String get readAlongReaderThemeSubtitle =>
+      'Applies to the transcript text, highlights, and progress bar.';
+
+  @override
+  String get readAlongThemeDark => 'Dark';
+
+  @override
+  String get readAlongThemeLight => 'Light';
+
+  @override
+  String get readAlongModelLabel => 'Model';
+
+  @override
+  String get readAlongClearQueue => 'Clear transcription queue';
+
+  @override
+  String get readAlongQueueCleared => 'Transcription queue cleared';
+
+  @override
+  String get localMediaTitle => 'On this device';
+
+  @override
+  String get localMediaSubtitle => 'Play audiobooks stored on your phone';
+
+  @override
+  String get localMediaAddFolder => 'Add folder';
+
+  @override
+  String get localMediaAddFiles => 'Add files';
+
+  @override
+  String get localMediaRescan => 'Rescan folders';
+
+  @override
+  String get localMediaEmpty =>
+      'Add a folder of audiobooks, or pick individual files. No server is needed, and nothing is uploaded to one.';
+
+  @override
+  String get localMediaNoneFound => 'No audio files found';
+
+  @override
+  String get localMediaImportFailed => 'Couldn\'t add those files';
+
+  @override
+  String get localMediaRemove => 'Remove from library';
+
+  @override
+  String get localMediaRemoveContent =>
+      'This removes the book from Absorb. The files on your phone are not deleted.';
+
+  @override
+  String get localMediaCasting => 'Stop casting to play files from this device';
+
+  @override
+  String get localMediaSleepTimer => 'Sleep timer';
 }

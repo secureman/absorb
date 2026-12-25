@@ -2395,7 +2395,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
               } else {
                 await LocalMediaService().addToAbsorbing(widget.itemId);
               }
-              HapticFeedback.mediumImpact();
+              Haptics.medium();
               if (context.mounted) {
                 showOverlayToast(
                     context,
