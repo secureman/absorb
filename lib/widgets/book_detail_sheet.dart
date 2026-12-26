@@ -56,6 +56,8 @@ import '../services/transcription_service.dart';
 import '../services/ebook_cache.dart';
 import '../services/progress_sync_service.dart';
 import '../services/local_media_service.dart';
+import '../services/local_server_link_service.dart';
+import 'local_server_sync_sheet.dart';
 import 'local_metadata_sheet.dart';
 import '../services/metadata_override_service.dart';
 import '../services/socket_service.dart';
@@ -2448,6 +2450,10 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         if (_isLocal) {
           add(Icons.edit_rounded, l.edit,
               () => showLocalMetadataSheet(context, widget.itemId));
+          if (LocalServerLinkService().api != null) {
+            add(Icons.cloud_sync_rounded, 'Server sync',
+                () => showLocalServerSyncSheet(context, widget.itemId));
+          }
         }
         if (!_isLocal &&
             auth.bookOrbitAdmin?.emailSend == true &&

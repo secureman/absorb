@@ -150,6 +150,10 @@ class LocalMediaService extends ChangeNotifier {
   static const _booksPref = 'local_media_books';
   static const idPrefix = 'local_';
 
+  /// Set by the server link: a book's position changed on this phone.
+  static void Function(String id)? onPositionChanged;
+  static void Function(String id)? onBookRemoved;
+
   static bool get isSupported => !kIsWeb && Platform.isAndroid;
 
   /// Local ids stay under 36 characters: longer keys are read as podcast
@@ -590,7 +594,8 @@ class LocalMediaService extends ChangeNotifier {
   Map<String, dynamic>? progressFor(String id) => _progress[id];
 
   /// Sets a book's position from outside the player (mark finished, reset).
-  Future<void> setPosition(String id, double seconds) async {
+  Future<void> setPosition(String id, double seconds,
+      {bool fromServer = false}) async {
     final book = bookFor(id);
     if (book == null) return;
     final t = seconds.clamp(0.0, book.duration);
@@ -608,6 +613,7 @@ class LocalMediaService extends ChangeNotifier {
       'isFinished': book.duration > 0 && t >= book.duration - 5,
     };
     notifyListeners();
+    if (!fromServer) onPositionChanged?.call(id);
   }
 
   /// Called as the player saves its position for a device book.
@@ -626,6 +632,7 @@ class LocalMediaService extends ChangeNotifier {
       _lastProgressNotify = now;
       notifyListeners();
     }
+    onPositionChanged?.call(id);
   }
 
   /// Removes a book from the library. The audio files are never touched.
@@ -636,6 +643,7 @@ class LocalMediaService extends ChangeNotifier {
     final cover = bookFor(id)?.coverPath;
     _books.removeWhere((b) => b.id == id);
     await _save();
+    onBookRemoved?.call(id);
     if (cover != null) {
       final file = File(cover);
       if (await file.exists()) await file.delete();

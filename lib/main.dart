@@ -30,6 +30,7 @@ import 'services/narration_stream.dart';
 import 'services/download_service.dart';
 import 'services/progress_sync_service.dart';
 import 'services/local_session_service.dart';
+import 'services/local_server_link_service.dart';
 import 'services/notification_cover.dart';
 import 'services/metadata_override_service.dart';
 import 'services/equalizer_service.dart';
@@ -444,7 +445,11 @@ void main(List<String> args) async {
   runApp(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => AuthProvider()),
+        ChangeNotifierProvider(create: (_) {
+          final auth = AuthProvider();
+          LocalServerLinkService().attach(auth);
+          return auth;
+        }),
         ChangeNotifierProxyProvider<AuthProvider, LibraryProvider>(
           create: (_) => LibraryProvider(),
           update: (_, auth, lib) => lib!..updateAuth(auth),

@@ -59,6 +59,14 @@ class LocalMedia(private val activity: Activity) {
                     call.argument<Number>("length")!!.toInt(),
                 )
             }
+            "copyToCache" -> background(result) {
+                val uri = Uri.parse(call.argument<String>("uri")!!)
+                val out = File(call.argument<String>("outPath")!!)
+                activity.contentResolver.openInputStream(uri)!!.use { input ->
+                    out.outputStream().use { input.copyTo(it) }
+                }
+                displayName(uri)
+            }
             "writeText" -> background(result) {
                 writeText(
                     Uri.parse(call.argument<String>("dirUri")!!),

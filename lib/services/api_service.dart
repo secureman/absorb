@@ -2759,6 +2759,44 @@ class ApiService {
     }
   }
 
+  /// The raw saved progress for a book, telling "none" (404) apart from a
+  /// failed request. Network errors throw.
+  Future<({int status, Map<String, dynamic>? data})> fetchProgress(
+      String itemId) async {
+    final resp = await _authGet(
+        Uri.parse('$_cleanBaseUrl/api/me/progress/$itemId'),
+        timeout: const Duration(seconds: 10));
+    return (
+      status: resp.statusCode,
+      data: resp.statusCode == 200
+          ? jsonDecode(resp.body) as Map<String, dynamic>
+          : null,
+    );
+  }
+
+  /// PATCH a book's progress; true only if the server saved it.
+  Future<bool> patchProgress(String itemId, Map<String, dynamic> body) async {
+    final resp = await _authPatch(
+        Uri.parse('$_cleanBaseUrl/api/me/progress/$itemId'),
+        body: jsonEncode(body),
+        timeout: const Duration(seconds: 10));
+    return resp.statusCode == 200;
+  }
+
+  /// The id of the recently added item whose folder name holds [marker].
+  Future<String?> newestItemInFolder(String libraryId, String marker) async {
+    final resp = await _authGet(
+        Uri.parse('$_cleanBaseUrl/api/libraries/$libraryId/items'
+            '?sort=addedAt&desc=1&limit=30'),
+        timeout: const Duration(seconds: 30));
+    if (resp.statusCode != 200) return null;
+    final results = (jsonDecode(resp.body) as Map)['results'] as List?;
+    for (final item in results ?? const []) {
+      if ('${item['relPath']}'.contains(marker)) return item['id'] as String;
+    }
+    return null;
+  }
+
   /// Get server progress for a single item.
   /// GET /api/me/progress/:id
   Future<Map<String, dynamic>?> getItemProgress(String itemId) async {

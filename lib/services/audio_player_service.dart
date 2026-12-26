@@ -29,6 +29,7 @@ import 'notification_cover.dart';
 import 'chromecast_service.dart';
 import 'chapter_lookup.dart';
 import 'local_media_service.dart';
+import 'local_server_link_service.dart';
 import 'local_stats_service.dart';
 import 'readalong_api_client.dart';
 import '../models/vtt_cue.dart';
@@ -4317,6 +4318,26 @@ class AudioPlayerService extends ChangeNotifier {
     // a streamed item plays normally.
     bool loadOnly = false,
   }) async {
+    // A placeholder on the server is silence: play the phone's copy instead.
+    await LocalServerLinkService().load();
+    await LocalMediaService().load();
+    final phoneId = LocalServerLinkService().localIdForPlaceholder(itemId);
+    if (phoneId != null) {
+      final book = LocalMediaService().bookFor(phoneId)!;
+      return playItem(
+        api: null,
+        itemId: phoneId,
+        title: book.title,
+        author: book.author,
+        coverUrl: book.coverPath,
+        totalDuration: book.duration,
+        chapters: book.chapters,
+        startTime: startTime,
+        forceStartTime: forceStartTime,
+        fromUi: fromUi,
+        loadOnly: loadOnly,
+      );
+    }
     _pauseRequested = false;
     // Only a start from the app's own screen is a new request: the others
     // carry on a play that was already asked for.
@@ -4383,6 +4404,16 @@ class AudioPlayerService extends ChangeNotifier {
     final isDeviceItem = LocalMediaService.isLocalId(itemId);
     if (isDeviceItem) {
       await LocalMediaService().load();
+      // Pick up listening done elsewhere, without holding up playback long.
+      if (LocalServerLinkService().linkFor(itemId) != null) {
+        final before = await _progressSync.getSavedPosition(itemId);
+        await LocalServerLinkService()
+            .sync(itemId,
+                pullUntil: DateTime.now().add(const Duration(seconds: 3)))
+            .timeout(const Duration(seconds: 3), onTimeout: () => false);
+        final after = await _progressSync.getSavedPosition(itemId);
+        if (!forceStartTime && (after - before).abs() > 1) startTime = 0;
+      }
       // Close out a downloaded book's listening session before switching.
       await LocalSessionService().finalizeActive();
       final open = _playbackSessionId;

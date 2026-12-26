@@ -15,6 +15,7 @@ import '../providers/library_provider.dart';
 import '../services/api_service.dart';
 import '../services/audio_player_service.dart';
 import '../services/local_media_service.dart';
+import '../services/local_server_link_service.dart';
 import 'local_media_screen.dart';
 import '../services/download_service.dart';
 import '../services/ebook_cache.dart';
@@ -955,7 +956,9 @@ class HomeScreenState extends State<HomeScreen>
                                             it['id'] as String?)?['isFinished'] !=
                                         true)
                                   it,
-                            ...?_cachedClItems,
+                            // A placeholder would list a phone book twice.
+                            ...?_cachedClItems?.where(
+                                (e) => !LocalServerLinkService().hides(e)),
                           ],
                           reading: false,
                           selectionAvailable: selectionAvailable,

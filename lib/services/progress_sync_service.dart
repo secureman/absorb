@@ -2,12 +2,14 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'api_service.dart';
 import 'download_service.dart';
 import 'local_session_service.dart';
 import 'local_media_service.dart';
 import 'scoped_prefs.dart';
 import 'sync_logic.dart';
+import 'user_account_service.dart';
 
 /// Manages local progress storage and server sync.
 /// Progress is ALWAYS saved locally first, then synced to server when online.
@@ -72,6 +74,12 @@ class ProgressSyncService {
       'isFinished': isFinished,
       'timestamp': DateTime.now().millisecondsSinceEpoch,
     };
+    if (LocalMediaService.isLocalId(itemId)) {
+      // A phone book's place belongs to the phone, not to whoever is signed in.
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('progress_$itemId', jsonEncode(data));
+      return;
+    }
     await ScopedPrefs.setString('progress_$itemId', jsonEncode(data));
     if (_staysOnPhone(itemId)) return;
 
@@ -146,13 +154,42 @@ class ProgressSyncService {
 
   /// Get locally saved progress for an item.
   Future<Map<String, dynamic>?> getLocal(String itemId) async {
-    final json = await ScopedPrefs.getString('progress_$itemId');
+    final json = LocalMediaService.isLocalId(itemId)
+        ? await _deviceProgress(itemId)
+        : await ScopedPrefs.getString('progress_$itemId');
     if (json == null) return null;
     try {
       return jsonDecode(json) as Map<String, dynamic>;
     } catch (_) {
       return null;
     }
+  }
+
+  /// Phone books are stored once for every account. Older builds stored them
+  /// per account, so the newer of the two wins and is moved over.
+  Future<String?> _deviceProgress(String itemId) async {
+    final prefs = await SharedPreferences.getInstance();
+    final key = 'progress_$itemId';
+    final shared = prefs.getString(key);
+    if (ScopedPrefs.keyForScope(UserAccountService().activeScopeKey, key) ==
+        key) {
+      return shared;
+    }
+    final scoped = await ScopedPrefs.getString(key);
+    if (scoped == null) return shared;
+    int stamp(String? raw) {
+      if (raw == null) return -1;
+      try {
+        return ((jsonDecode(raw) as Map)['timestamp'] as num?)?.toInt() ?? 0;
+      } catch (_) {
+        return -1;
+      }
+    }
+
+    final newest = stamp(scoped) > stamp(shared) ? scoped : shared ?? scoped;
+    await prefs.setString(key, newest);
+    await ScopedPrefs.remove(key);
+    return newest;
   }
 
   /// Get the saved currentTime for an item (for resuming).
@@ -177,6 +214,10 @@ class ProgressSyncService {
   /// Delete locally saved progress for an item.
   Future<void> deleteLocal(String itemId) async {
     await ScopedPrefs.remove('progress_$itemId');
+    if (LocalMediaService.isLocalId(itemId)) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('progress_$itemId');
+    }
     final pendingList = await ScopedPrefs.getStringList('pending_syncs');
     pendingList.remove(itemId);
     await ScopedPrefs.setStringList('pending_syncs', pendingList);

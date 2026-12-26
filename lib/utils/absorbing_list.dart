@@ -1,4 +1,5 @@
 import '../services/local_media_service.dart';
+import '../services/local_server_link_service.dart';
 import '../providers/library_provider.dart';
 import '../services/audio_player_service.dart';
 import '../services/chromecast_service.dart';
@@ -195,6 +196,7 @@ List<Map<String, dynamic>> buildAbsorbingList(
   if (LocalMediaService.isSupported) {
     final local = LocalMediaService().absorbingItems();
     if (local.isNotEmpty) {
+      items.removeWhere(LocalServerLinkService().hides);
       return LocalMediaService.isLocalId(player.currentItemId)
           ? [...local, ...items]
           : [...items, ...local];
