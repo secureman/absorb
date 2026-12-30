@@ -26,7 +26,8 @@ class LocalMedia(private val activity: Activity) {
         private const val TAG = "LocalMedia"
         private const val PICK_FOLDER = 0x4C01
         private const val PICK_FILES = 0x4C02
-        private val AUDIO = setOf("mp3", "m4a", "m4b", "mp4", "aac", "ogg", "opus", "flac", "wav")
+        private val AUDIO = setOf("mp3", "m4a", "m4b", "mp4", "aac", "ogg", "oga", "opus", "flac", "wav",
+            "mka", "webm", "3gp", "awb", "amr")
         private val COVERS = setOf("cover.jpg", "cover.png", "folder.jpg", "folder.png")
     }
 
@@ -43,7 +44,9 @@ class LocalMedia(private val activity: Activity) {
             "pickFiles" -> pick(
                 Intent(Intent.ACTION_OPEN_DOCUMENT)
                     .addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType("audio/*")
+                    // Not audio/*: some phones label .m4b and .opus files as something
+                    // else, which greys them out in the picker.
+                    .setType("*/*")
                     .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true),
                 PICK_FILES, result,
             )

@@ -10,6 +10,7 @@ import '../models/vtt_cue.dart';
 import '../services/audio_player_service.dart';
 import '../services/readalong_api_client.dart';
 import '../services/reader_theme_service.dart';
+import '../utils/read_along_follow.dart';
 import 'overlay_toast.dart';
 import 'readalong_config_sheet.dart';
 
@@ -21,9 +22,8 @@ import 'readalong_config_sheet.dart';
 ///
 /// Shows the chapter's cues with karaoke-style word highlighting that
 /// tracks the playhead; tapping any word seeks there. The auto-scroll
-/// guards (`_autoFollowSuspended`, `_atEnd`, `_autoScrollInFlight`) are
-/// ported verbatim — they fix real bugs (jitter near end-of-chapter,
-/// scrolling to unmounted list items, yanking the user's manual scroll).
+/// rules keep it from scrolling past the ends of the text ([followDelta]),
+/// stacking animations, or yanking the user's manual scroll.
 class ReadAlongView extends StatefulWidget {
   const ReadAlongView({super.key, required this.player});
 
@@ -53,20 +53,8 @@ class _ReadAlongViewState extends State<ReadAlongView> with SingleTickerProvider
   // floating "jump back to playhead" button appears.
   bool _autoFollowSuspended = false;
 
-  // -- End-of-chapter auto-scroll guards --------------------------------
-  // Near the end of a chapter the target cue's desired offset exceeds the
-  // list's maxScrollExtent, so re-issuing scrollTo for every new cue just
-  // re-animates toward an unreachable position — a jittery/stuttering loop
-  // (worst in fullscreen, where the transcript owns the whole screen).
-  // Three guards against that:
-  //  * _atEnd — the list is already scrolled as far as it can go; later cue
-  //    updates only advance the text highlight in place, with no scroll
-  //    animation at all.
-  //  * _autoScrollInFlight — never stack a second animation on top of an
-  //    in-flight one; coalesce into _pendingScrollCue instead.
-  //  * content changes/deep resyncs compare against _lastScrolledCue before
-  //    scrolling, so identical targets never re-animate.
-  bool _atEnd = false;
+  // Never stack a second scroll animation on top of an in-flight one; the
+  // latest target waits in _pendingScrollCue.
   bool _autoScrollInFlight = false;
   int? _pendingScrollCue;
   int _lastItemCount = -1;
@@ -78,10 +66,6 @@ class _ReadAlongViewState extends State<ReadAlongView> with SingleTickerProvider
     _wordTicker = createTicker((_) {
       if (widget.player.isPlaying) widget.player.syncReadAlong();
     })..start();
-    // Tracks the live scroll position so "already at the bottom" can be
-    // detected even between rebuilds (ScrollablePositionedList notifies this
-    // listener as the user drags / animations settle).
-    _itemPositionsListener.itemPositions.addListener(_onItemPositionsChanged);
     // Kick the transcript load the first time the reader opens; later
     // openings for the same chapter hit the same-chapter fast path.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -92,49 +76,48 @@ class _ReadAlongViewState extends State<ReadAlongView> with SingleTickerProvider
   @override
   void dispose() {
     _wordTicker.dispose();
-    _itemPositionsListener.itemPositions.removeListener(
-      _onItemPositionsChanged,
-    );
     super.dispose();
-  }
-
-  /// Updates [_atEnd] from the live item positions. The list is considered
-  /// fully scrolled when the last item (the trailing spacer at cueCount) is
-  /// visibly at the bottom edge of the viewport.
-  void _onItemPositionsChanged() {
-    final itemCount = _lastItemCount;
-    if (itemCount <= 0) return;
-    var atEnd = false;
-    for (final p in _itemPositionsListener.itemPositions.value) {
-      if (p.index == itemCount - 1 && p.itemTrailingEdge >= 0.999) {
-        atEnd = true;
-        break;
-      }
-    }
-    if (atEnd != _atEnd && mounted) setState(() => _atEnd = atEnd);
   }
 
   void _scrollToCue(int ci, {bool force = false}) {
     if (_autoFollowSuspended && !force) return;
     if (ci == _lastScrolledCue && !force) return;
     _lastScrolledCue = ci;
-    if (!_itemScrollController.isAttached) return;
-    // Already at the end of the list: the target is unreachable (its offset
-    // is past maxScrollExtent), so skip the animation entirely — the
-    // highlight still advances in place.
-    if (_atEnd && !force) return;
-    // Don't layer a second scroll animation on top of an in-flight one.
-    // Coalesce into a single pending target instead, applied when the
-    // current animation settles.
+    // After layout, so the item positions describe what is on screen now.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _follow(ci));
+    WidgetsBinding.instance.scheduleFrame();
+  }
+
+  void _follow(int ci) {
+    if (!mounted || !_itemScrollController.isAttached) return;
     if (_autoScrollInFlight) {
       _pendingScrollCue = ci;
       return;
     }
+    ItemPosition? cue, first, last;
+    for (final p in _itemPositionsListener.itemPositions.value) {
+      if (p.index == ci) cue = p;
+      if (p.index == 0) first = p;
+      if (p.index == _lastItemCount - 1) last = p;
+    }
+    var alignment = ci == 0 ? 0.0 : followLine;
+    if (cue != null) {
+      final delta = followDelta(
+        cueLeading: cue.itemLeadingEdge,
+        firstLeading: first?.itemLeadingEdge,
+        lastTrailing: last?.itemTrailingEdge,
+      );
+      if (delta.abs() < 0.01) return;
+      alignment = cue.itemLeadingEdge - delta;
+    }
+    // A jump to an off-screen paragraph can overshoot the end of the text, so
+    // it is checked again once it settles.
+    final settle = cue == null;
     _autoScrollInFlight = true;
     _itemScrollController
         .scrollTo(
           index: ci,
-          alignment: 0.3,
+          alignment: alignment,
           duration: const Duration(milliseconds: 350),
           curve: Curves.easeOutCubic,
         )
@@ -143,11 +126,11 @@ class _ReadAlongViewState extends State<ReadAlongView> with SingleTickerProvider
           if (!mounted) return;
           final pending = _pendingScrollCue;
           _pendingScrollCue = null;
-          if (pending != null) _scrollToCue(pending);
-          // Re-evaluate bottom state now that the animation settled — a
-          // scroll ending at the bottom flips _atEnd so subsequent cue
-          // updates stop re-animating.
-          _onItemPositionsChanged();
+          if (pending != null) {
+            _follow(pending);
+          } else if (settle && !_autoFollowSuspended) {
+            _follow(ci);
+          }
         });
   }
 
@@ -177,7 +160,6 @@ class _ReadAlongViewState extends State<ReadAlongView> with SingleTickerProvider
         if (itemCount != _lastItemCount) {
           _lastItemCount = itemCount;
           _lastScrolledCue = null;
-          _atEnd = false;
           _autoScrollInFlight = false;
           _pendingScrollCue = null;
         }

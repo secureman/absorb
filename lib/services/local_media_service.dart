@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart' show PaintingBinding;
 import 'package:http/http.dart' as http;
 import 'package:flutter/services.dart';
+import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -161,6 +162,7 @@ class LocalMediaService extends ChangeNotifier {
   static bool isLocalId(String? id) => id != null && id.startsWith(idPrefix);
 
   static const _absorbingPref = 'local_media_absorbing';
+  static const _modesPref = 'local_media_folder_modes';
 
   final List<LocalBook> _books = [];
   Future<void>? _loading;
@@ -169,6 +171,25 @@ class LocalMediaService extends ChangeNotifier {
   /// Books shown as cards on the Absorbing screen, most recent first.
   List<String> _absorbing = [];
   final Map<String, Map<String, dynamic>> _progress = {};
+  Map<String, String> _modes = {};
+
+  /// Names of the files the last import could not play.
+  List<String> get skipped => List.unmodifiable(_skipped);
+  final List<String> _skipped = [];
+
+  FolderMode modeFor(String tree) =>
+      FolderMode.values.asNameMap()[_modes[tree]] ?? FolderMode.auto;
+
+  /// Changes how an added folder is split into books, then rereads it.
+  Future<void> setFolderMode(String tree, FolderMode mode) async {
+    await load();
+    _skipped.clear();
+    _modes[tree] = mode.name;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_modesPref, jsonEncode(_modes));
+    await _import(tree);
+    fetchMissingMetadata();
+  }
   DateTime _lastProgressNotify = DateTime.fromMillisecondsSinceEpoch(0);
 
   List<LocalBook> get books => List.unmodifiable(_books);
@@ -197,6 +218,12 @@ class LocalMediaService extends ChangeNotifier {
       }
     }
     _absorbing = prefs.getStringList(_absorbingPref) ?? [];
+    try {
+      _modes = Map<String, String>.from(
+          jsonDecode(prefs.getString(_modesPref) ?? '{}') as Map);
+    } catch (e) {
+      debugPrint('[LocalMedia] could not read folder settings: $e');
+    }
     for (final b in _books) {
       final saved = await ProgressSyncService().getLocal(b.id);
       if (saved != null) {
@@ -226,6 +253,7 @@ class LocalMediaService extends ChangeNotifier {
   Future<int?> addFolder() async {
     final tree = await _channel.invokeMethod<String>('pickFolder');
     if (tree == null) return null;
+    _skipped.clear();
     final n = await _import(tree);
     fetchMissingMetadata();
     return n;
@@ -236,6 +264,7 @@ class LocalMediaService extends ChangeNotifier {
   Future<int?> addFiles() async {
     final files = await _channel.invokeListMethod<Map>('pickFiles');
     if (files == null || files.isEmpty) return null;
+    _skipped.clear();
     final n = await _withBusy(() => _addScanned(files, null));
     fetchMissingMetadata();
     return n;
@@ -244,6 +273,7 @@ class LocalMediaService extends ChangeNotifier {
   /// Re-reads every added folder, picking up new and deleted files.
   Future<void> rescan() async {
     await load();
+    _skipped.clear();
     final folders = {for (final b in _books) b.source}.whereType<String>();
     for (final tree in folders.toList()) {
       await _import(tree);
@@ -300,8 +330,32 @@ class LocalMediaService extends ChangeNotifier {
       for (final f in raw)
         if (f['parent'] != null) f['uri'] as String: f['parent'] as String
     };
+    // Android's metadata reader fails on some files the player handles fine,
+    // so ask the player before giving a file up.
+    for (var i = 0; i < files.length; i++) {
+      final f = files[i];
+      if (f.duration > 0) continue;
+      final seconds = await _playerDuration(f.uri);
+      if (seconds > 0) {
+        files[i] = (
+          uri: f.uri,
+          name: f.name,
+          folder: f.folder,
+          duration: seconds,
+          title: f.title,
+          album: f.album,
+          artist: f.artist,
+          track: f.track,
+          disc: f.disc,
+        );
+      } else {
+        _skipped.add(f.name);
+      }
+    }
     final added = <LocalBook>[];
-    for (final group in groupIntoBooks(files, byFolder: source != null)) {
+    for (final group in groupIntoBooks(files,
+        byFolder: source != null,
+        mode: source == null ? FolderMode.auto : modeFor(source))) {
       final first = group.files.first;
       final id = '$idPrefix${_hash(first.uri)}';
       final embedded = <List<Mp4Chapter>>[];
@@ -309,8 +363,14 @@ class LocalMediaService extends ChangeNotifier {
         embedded.add(await _chaptersOf(f));
       }
       final previous = bookFor(id);
-      final kept =
-          previous != null && previous.metaSource != 'file' ? previous : null;
+      // Details looked up online belong to the old grouping if the file count
+      // changed; what the user typed is always kept.
+      final kept = previous != null &&
+              (previous.metaSource == 'manual' ||
+                  (previous.metaSource == 'online' &&
+                      previous.tracks.length == group.files.length))
+          ? previous
+          : null;
       final cover = kept?.coverPath ??
           await _saveCover(id, first.uri, folderCovers[first.folder]);
       added.add(LocalBook(
@@ -347,6 +407,21 @@ class LocalMediaService extends ChangeNotifier {
       await ReadAlongApiClient().syncTranscripts(b.id);
     }
     return added.length;
+  }
+
+  Future<double> _playerDuration(String uri) async {
+    final player = AudioPlayer();
+    try {
+      final d = await player
+          .setAudioSource(AudioSource.uri(Uri.parse(uri)))
+          .timeout(const Duration(seconds: 15));
+      return (d?.inMilliseconds ?? 0) / 1000.0;
+    } catch (e) {
+      debugPrint('[LocalMedia] cannot play $uri: $e');
+      return 0;
+    } finally {
+      await player.dispose();
+    }
   }
 
   static String _transcriptName(LocalBook book, int chapter) {

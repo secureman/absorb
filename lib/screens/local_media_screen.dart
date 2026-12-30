@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../services/audio_player_service.dart';
 import '../services/chromecast_service.dart';
+import '../services/local_media_grouping.dart';
 import '../services/local_media_service.dart';
 import '../widgets/overlay_toast.dart';
 import '../widgets/book_detail_sheet.dart' show showBookDetailSheet;
@@ -38,10 +39,84 @@ class _LocalMediaScreenState extends State<LocalMediaScreen> {
     try {
       final count = await pick();
       if (!mounted || count == null) return;
-      if (count == 0) {
+      if (_service.skipped.isNotEmpty) {
+        await _showSkipped();
+      } else if (count == 0) {
         showOverlayToast(context, l.localMediaNoneFound,
             icon: Icons.info_outline_rounded);
       }
+    } catch (_) {
+      if (mounted) {
+        showOverlayToast(context, l.localMediaImportFailed,
+            icon: Icons.error_outline_rounded);
+      }
+    }
+  }
+
+  Future<void> _showSkipped() => showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text("Couldn't play ${_service.skipped.length} file(s)"),
+          content:
+              SingleChildScrollView(child: Text(_service.skipped.join('\n'))),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(MaterialLocalizations.of(ctx).okButtonLabel)),
+          ],
+        ),
+      );
+
+  Future<void> _organise(String tree) async {
+    final l = AppLocalizations.of(context)!;
+    final current = _service.modeFor(tree);
+    const options = {
+      FolderMode.auto: (
+        'Automatic',
+        'M4B files and files over 3 hours are books, the rest go by folder'
+      ),
+      FolderMode.folderPerBook: (
+        'Every folder is a book',
+        'Each subfolder with audio is one book or volume'
+      ),
+      FolderMode.filePerBook: (
+        'Every file is a book',
+        'For volumes that are one file each'
+      ),
+      FolderMode.oneBook: (
+        'The whole folder is one book',
+        'All files become parts of one book'
+      ),
+    };
+    final mode = await showModalBottomSheet<FolderMode>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const ListTile(
+              title: Text('How is this folder organised?'),
+              subtitle: Text(
+                  'Books that get split or joined start from the beginning.'),
+            ),
+            for (final o in options.entries)
+              ListTile(
+                leading: Icon(o.key == current
+                    ? Icons.radio_button_checked_rounded
+                    : Icons.radio_button_off_rounded),
+                title: Text(o.value.$1),
+                subtitle: Text(o.value.$2),
+                onTap: () => Navigator.pop(ctx, o.key),
+              ),
+          ]),
+        ),
+      ),
+    );
+    if (mode == null || mode == current) return;
+    try {
+      await _service.setFolderMode(tree, mode);
+      if (mounted && _service.skipped.isNotEmpty) await _showSkipped();
     } catch (_) {
       if (mounted) {
         showOverlayToast(context, l.localMediaImportFailed,
@@ -190,7 +265,12 @@ class _LocalMediaScreenState extends State<LocalMediaScreen> {
                     ? Center(
                         child: Padding(
                           padding: const EdgeInsets.all(32),
-                          child: Text(l.localMediaEmpty,
+                          child: Text(
+                              '${l.localMediaEmpty}\n\n'
+                              'Tip: pick the folder that holds your books, '
+                              'with one subfolder per book or volume. Android '
+                              "won't let you pick Download itself, so choose "
+                              'a folder inside it.',
                               textAlign: TextAlign.center,
                               style: TextStyle(color: cs.onSurfaceVariant)),
                         ),
@@ -221,10 +301,24 @@ class _LocalMediaScreenState extends State<LocalMediaScreen> {
                               _length(b.duration),
                             ].join(' · ')),
                             onTap: () => _open(b),
-                            trailing: IconButton(
-                              tooltip: l.localMediaRemove,
-                              icon: const Icon(Icons.delete_outline_rounded),
-                              onPressed: () => _remove(b),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (b.source != null)
+                                  IconButton(
+                                    tooltip: 'How is this folder organised?',
+                                    icon: const Icon(Icons.folder_copy_outlined),
+                                    onPressed: _service.busy
+                                        ? null
+                                        : () => _organise(b.source!),
+                                  ),
+                                IconButton(
+                                  tooltip: l.localMediaRemove,
+                                  icon:
+                                      const Icon(Icons.delete_outline_rounded),
+                                  onPressed: () => _remove(b),
+                                ),
+                              ],
                             ),
                           );
                         },

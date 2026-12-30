@@ -52,35 +52,105 @@ String stripExtension(String name) {
   return dot > 0 ? name.substring(0, dot) : name;
 }
 
-/// Every `.m4b` is a book of its own. Other files form one book per folder
-/// ([byFolder], for a scanned library) or per album tag (hand-picked files).
+/// How the files of an added folder are split into books.
+enum FolderMode {
+  /// Guess: `.m4b` and very long files are books, the rest go by folder.
+  auto,
+
+  /// Each folder (and subfolder) holding audio is one book.
+  folderPerBook,
+
+  /// Each audio file is one book.
+  filePerBook,
+
+  /// Everything inside the added folder is one book.
+  oneBook,
+}
+
+/// A single file this long is taken to be a whole book or volume, not a track.
+const wholeBookSeconds = 3 * 60 * 60.0;
+
+bool _isWholeBook(ScannedFile f) =>
+    f.name.toLowerCase().endsWith('.m4b') || f.duration >= wholeBookSeconds;
+
+String _lastSegment(String path) {
+  final parts = path.split('/').where((s) => s.isNotEmpty);
+  return parts.isEmpty ? '' : parts.last;
+}
+
+/// Splits [files] into books. With [byFolder] (a scanned folder) [mode]
+/// applies; hand-picked files group by album tag. Files with no known length
+/// are left out, so read lengths first.
 List<BookGroup> groupIntoBooks(List<ScannedFile> files,
-    {required bool byFolder}) {
-  final groups = <BookGroup>[];
+    {required bool byFolder, FolderMode mode = FolderMode.auto}) {
+  final how = byFolder ? mode : FolderMode.auto;
+  final singles = <ScannedFile>[];
   final rest = <String, List<ScannedFile>>{};
   for (final f in files) {
     if (f.duration <= 0) continue; // unreadable
-    if (f.name.toLowerCase().endsWith('.m4b')) {
-      groups.add((name: stripExtension(f.name), files: [f]));
-    } else {
-      final key = byFolder ? f.folder : (f.album ?? f.uri);
-      rest.putIfAbsent(key, () => []).add(f);
+    final alone = how == FolderMode.filePerBook ||
+        (how == FolderMode.auto && _isWholeBook(f));
+    if (alone) {
+      singles.add(f);
+      continue;
     }
+    final key = how == FolderMode.oneBook
+        ? ''
+        : byFolder
+            ? f.folder
+            : (f.album ?? f.uri);
+    rest.putIfAbsent(key, () => []).add(f);
   }
+
+  // [fallback] replaces a name that several books share, which happens when
+  // every volume carries the series name as its album or title tag.
+  final found = <({String name, String fallback, List<ScannedFile> files})>[
+    for (final f in singles)
+      (
+        name: stripExtension(f.name),
+        fallback: stripExtension(f.name),
+        files: [f]
+      )
+  ];
   for (final entry in rest.entries) {
-    final tracks = sortTracks(entry.value);
+    final List<ScannedFile> tracks;
+    if (how == FolderMode.oneBook) {
+      // Folder by folder, so that "CD 1" and "CD 2" don't interleave.
+      final folders = <String, List<ScannedFile>>{};
+      for (final f in entry.value) {
+        folders.putIfAbsent(f.folder, () => []).add(f);
+      }
+      final order = folders.keys.toList()..sort(naturalCompare);
+      tracks = [for (final k in order) ...sortTracks(folders[k]!)];
+    } else {
+      tracks = sortTracks(entry.value);
+    }
     final first = tracks.first;
-    final folderName = entry.key.split('/').where((s) => s.isNotEmpty);
+    final folder = byFolder
+        ? _lastSegment(how == FolderMode.oneBook
+            ? first.folder.split('/').firstWhere((s) => s.isNotEmpty,
+                orElse: () => '')
+            : entry.key)
+        : '';
+    final file = stripExtension(first.name);
     final name = tracks.length == 1
-        ? (first.title ?? stripExtension(first.name))
-        : (first.album ??
-            (byFolder && folderName.isNotEmpty
-                ? folderName.last
-                : stripExtension(first.name)));
-    groups.add((name: name, files: tracks));
+        ? (first.title ?? file)
+        : (first.album ?? (folder.isNotEmpty ? folder : file));
+    found.add((
+      name: name,
+      fallback: folder.isNotEmpty ? folder : file,
+      files: tracks
+    ));
   }
-  groups.sort((a, b) => naturalCompare(a.name, b.name));
-  return groups;
+
+  final uses = <String, int>{};
+  for (final b in found) {
+    uses[b.name] = (uses[b.name] ?? 0) + 1;
+  }
+  return [
+    for (final b in found)
+      (name: uses[b.name]! > 1 ? b.fallback : b.name, files: b.files)
+  ]..sort((a, b) => naturalCompare(a.name, b.name));
 }
 
 /// Audiobookshelf-shaped chapters (`id`, `start`, `end`, `title`, whole-book
